@@ -39,6 +39,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `reload` | `ReloadService`: loads every file off the main thread, then swaps |
 | `feature` | Protections, restrictions, chat suffix, command list and custom replies, broadcasts, action bar, state-change commands, server list, suggestion filter |
 | `packet` | `PacketGate` (the one PacketEvents listener), the seven filters, `PositionListener` feeding `PlayerPositions` |
+| `spy` | Silent chests (`SilentChestListener`, also the `SilentChestController` host interface for the OpenInv module), double-shift switching, night vision |
 
 ## Layout in core
 
@@ -74,3 +75,5 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - The suggestion filter's live test needs `see-permission-enabled: false`: ops see vanished players by default, and ops also bypass vanilla's own suggestion filter, so only that setting produces the leak the filter exists for.
 - Packet filters run on network threads: they read only `VisibilityRegistry`, `PlayerPositions` and the settings reference, never Bukkit.
 - Every packet filter needs a live test that sends its packet through `/vtest` with a visible player as control, and that fails when the filter is disabled.
+- A silent chest is ended on `PlayerShowEvent`, before the reappear sequence, so its game-mode and flight rules see the player's real mode.
+- The live-test client sends `ServerboundPlayerLoadedPacket`; without it the server ignores the client's interactions for its first seconds.

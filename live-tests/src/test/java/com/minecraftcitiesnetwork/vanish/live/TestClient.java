@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.time.Duration;
@@ -55,6 +56,7 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.Clien
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSoundPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.scoreboard.ClientboundSetPlayerTeamPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundPlayerLoadedPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.inventory.ServerboundContainerClosePacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundAcceptTeleportationPacket;
@@ -92,6 +94,7 @@ final class TestClient implements AutoCloseable {
     private final AtomicInteger openContainer = new AtomicInteger(-1);
     private final AtomicReference<Vector3d> position = new AtomicReference<>();
     private final AtomicInteger sequence = new AtomicInteger();
+    private final AtomicBoolean loaded = new AtomicBoolean();
     private final Map<Integer, CompletableFuture<List<String>>> pendingSuggestions = new ConcurrentHashMap<>();
 
     private TestClient(@NotNull String name, int port) {
@@ -144,6 +147,10 @@ final class TestClient implements AutoCloseable {
                 this.session.send(new ServerboundAcceptTeleportationPacket(
                     position.getId(), position.getPosition().getX(), position.getPosition().getY(),
                         position.getPosition().getZ(), position.getYRot(), position.getXRot()));
+                // A real client says it has loaded once it is placed; until then the server ignores its interactions.
+                if (this.loaded.compareAndSet(false, true)) {
+                    this.session.send(ServerboundPlayerLoadedPacket.INSTANCE);
+                }
             }
             case ClientboundPlayerInfoUpdatePacket update -> {
                 for (PlayerListEntry entry : update.getEntries()) {

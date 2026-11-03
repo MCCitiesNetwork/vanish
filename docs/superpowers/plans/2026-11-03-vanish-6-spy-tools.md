@@ -16,6 +16,13 @@
 
 `code-style`, `implement`, `testing`, `threading` (the mark filter runs on network threads), `localisation`.
 
+## Changes made while building
+
+- **Task 4:** the test-client additions are written in full in the repository; the plan describes them in prose.
+- **Task 5, test-client bug:** the first silent-chest run failed its control: Pat never saw a visible player's chest lid open. Since 1.21.4 a server ignores a client's interactions until the client reports it has loaded, and the test client never did. It now sends `ServerboundPlayerLoadedPacket` once it is first placed, as a real client does.
+- **Task 5, test race:** the marking test vanished Alex before Sam had been sent Alex's entity, then failed on the missing entity. It now waits until Sam fully sees Alex first.
+- **Task 5, sensitivity:** disabling night vision, double-shift switching or silent chests fails exactly its own test; disabling the mark filter fails the marking test and the silent-chest masking check.
+
 ## Baseline
 
 `main` at `eb18616`: 213 unit tests and 20 live tests, all passing.
