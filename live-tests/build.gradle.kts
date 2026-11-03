@@ -62,6 +62,21 @@ val downloadPlaceholderApi by tasks.registering(DownloadFile::class) {
     destination.set(layout.buildDirectory.file("downloads/placeholderapi.jar"))
 }
 
+// Paper's launcher unpacks its libraries and the patched server jar. Done once here into a shared
+// folder, so parallel test workers neither unpack at the same time nor keep a copy each.
+val paperRepo = layout.buildDirectory.dir("live-server/paper-repo")
+val preparePaper by tasks.registering(Exec::class) {
+    dependsOn(downloadPaper)
+    inputs.file(downloadPaper.flatMap { it.destination })
+    outputs.dir(paperRepo)
+    val launcher = javaToolchains.launcherFor(java.toolchain)
+    doFirst { paperRepo.get().asFile.mkdirs() }
+    workingDir(paperRepo)
+    executable(launcher.get().executablePath.asFile.absolutePath)
+    args("-DbundlerRepoDir=" + paperRepo.get().asFile.absolutePath, "-Dpaperclip.patchonly=true",
+        "-jar", downloadPaper.get().destination.get().asFile.absolutePath)
+}
+
 val companionJar = project(":platform:test-companion").layout.buildDirectory.file("libs/test-companion-${project.version}.jar")
 val vanishJar = project(":platform:paper-plugin").layout.buildDirectory.file("libs/vanish-paper-${project.version}.jar")
 
@@ -78,7 +93,8 @@ val liveTest by tasks.registering(Test::class) {
     useJUnitPlatform()
     // MCProtocolLib's Netty loads a native library.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    dependsOn(downloadPaper, downloadPacketEvents, downloadPlaceholderApi, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
+    dependsOn(downloadPaper, preparePaper, downloadPacketEvents, downloadPlaceholderApi, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
+    systemProperty("vanish.live.paperRepo", paperRepo.get().asFile.absolutePath)
     systemProperty("vanish.live.paperJar", downloadPaper.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.plugins", listOf(
         downloadPacketEvents.get().destination.get().asFile.absolutePath,
@@ -97,7 +113,8 @@ val liveTest by tasks.registering(Test::class) {
         it.layout.buildDirectory.file("libs/${it.name}-${project.version}.jar").get().asFile.absolutePath
     })
     systemProperty("vanish.live.runDir", layout.buildDirectory.dir("live-server").get().asFile.absolutePath)
-    // One server per test class; classes run one after another.
-    maxParallelForks = 1
+    // One server per test class. Each test JVM claims its own slot folder (LiveServer.runDir), so
+    // three servers run at once. Four left a 16 GB machine swapping, which made the run slower.
+    maxParallelForks = 3
     outputs.upToDateWhen { false }
 }

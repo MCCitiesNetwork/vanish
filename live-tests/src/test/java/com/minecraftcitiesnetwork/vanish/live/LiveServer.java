@@ -7,9 +7,11 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.ServerSocket;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,6 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A real Paper 26.3 server with PacketEvents and the built Vanish jar, started from the paths the
@@ -86,7 +89,7 @@ final class LiveServer implements AutoCloseable {
 
     /** Installs Vanish, PacketEvents, the companion and every adapter module, then starts the server. */
     static @NotNull LiveServer start(@NotNull Setup setup) throws IOException {
-        Path runDir = Path.of(System.getProperty("vanish.live.runDir"));
+        Path runDir = runDir();
         Path plugins = runDir.resolve("plugins");
         Files.createDirectories(plugins);
         try (Stream<Path> old = Files.list(plugins)) {
@@ -100,8 +103,7 @@ final class LiveServer implements AutoCloseable {
             jars.add(System.getProperty(property));
         }
         for (String jar : jars) {
-            Path source = Path.of(jar);
-            Files.copy(source, plugins.resolve(source.getFileName()));
+            link(Path.of(jar), plugins);
         }
         Path vanishFolder = plugins.resolve("Vanish");
         Files.createDirectories(vanishFolder.resolve("modules"));
@@ -109,29 +111,75 @@ final class LiveServer implements AutoCloseable {
             if (jar.isBlank()) {
                 continue;
             }
-            Path source = Path.of(jar);
-            Files.copy(source, vanishFolder.resolve("modules").resolve(source.getFileName()));
+            link(Path.of(jar), vanishFolder.resolve("modules"));
         }
         writeReplaced(Path.of(System.getProperty("vanish.live.settings")), setup.settingReplacements(),
                 vanishFolder.resolve("settings.yml"));
         writeReplaced(Path.of(System.getProperty("vanish.live.messages")), setup.messageReplacements(),
                 vanishFolder.resolve("messages.yml"));
 
-        int port = freePort();
-        Files.writeString(runDir.resolve("eula.txt"), "eula=true\n", StandardCharsets.UTF_8);
-        Files.writeString(runDir.resolve("server.properties"), String.join("\n",
-                "online-mode=false", "white-list=false", "enforce-whitelist=false", "server-port=" + port,
-                "spawn-protection=0", "view-distance=4", "simulation-distance=4", "spawn-monsters=false", ""),
-                StandardCharsets.UTF_8);
         List<String> opEntries = new ArrayList<>();
         for (String op : setup.ops()) {
             opEntries.add("{\"uuid\":\"" + TestClient.offlineUuid(op) + "\",\"name\":\"" + op
                     + "\",\"level\":4,\"bypassesPlayerLimit\":false}");
         }
         Files.writeString(runDir.resolve("ops.json"), "[" + String.join(",", opEntries) + "]", StandardCharsets.UTF_8);
+        return launch(runDir);
+    }
 
+    /** Stops this server and starts a new one on the same files, Vanish's data included, as a restart does. */
+    @NotNull LiveServer restart() throws IOException, InterruptedException {
+        close();
+        return launch(runDir());
+    }
+
+    /** Where Vanish keeps its files on the test server. */
+    static @NotNull Path vanishFolder() {
+        return runDir().resolve("plugins").resolve("Vanish");
+    }
+
+    private static final int MAX_SLOTS = 8;
+    private static @Nullable Path slot;
+
+    /**
+     * Each test JVM claims a numbered slot with a file lock and keeps it until it exits, so parallel
+     * workers never share a server folder and later runs reuse the slots' worlds instead of generating
+     * new ones. Gradle's worker numbers change on every run, so they cannot name the folder.
+     */
+    private static synchronized @NotNull Path runDir() {
+        if (slot != null) {
+            return slot;
+        }
+        Path base = Path.of(System.getProperty("vanish.live.runDir"));
+        try {
+            Files.createDirectories(base);
+            for (int index = 0; index < MAX_SLOTS; index++) {
+                FileChannel channel = FileChannel.open(base.resolve("slot-" + index + ".lock"),
+                        StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                // The lock is never released: the operating system drops it when this JVM exits.
+                if (channel.tryLock() != null) {
+                    slot = base.resolve("slot-" + index);
+                    return slot;
+                }
+                channel.close();
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+        throw new IllegalStateException("All " + MAX_SLOTS + " live-server slots are in use.");
+    }
+
+    private static @NotNull LiveServer launch(@NotNull Path runDir) throws IOException {
+        int port = freePort();
+        Files.writeString(runDir.resolve("eula.txt"), "eula=true\n", StandardCharsets.UTF_8);
+        Files.writeString(runDir.resolve("server.properties"), String.join("\n",
+                "online-mode=false", "white-list=false", "enforce-whitelist=false", "server-port=" + port,
+                "spawn-protection=0", "view-distance=4", "simulation-distance=4", "spawn-monsters=false", ""),
+                StandardCharsets.UTF_8);
         String java = ProcessHandle.current().info().command().orElse("java");
-        Process process = new ProcessBuilder(java, "-Xmx1G", "-jar", System.getProperty("vanish.live.paperJar"), "--nogui")
+        // The libraries and patched jar the liveTest task unpacked once, shared by every worker.
+        Process process = new ProcessBuilder(java, "-Xmx1G", "-DbundlerRepoDir=" + System.getProperty("vanish.live.paperRepo"),
+                "-jar", System.getProperty("vanish.live.paperJar"), "--nogui")
                 .directory(runDir.toFile())
                 .redirectErrorStream(true)
                 .start();
@@ -211,6 +259,11 @@ final class LiveServer implements AutoCloseable {
         if (!this.process.waitFor(60, TimeUnit.SECONDS)) {
             this.process.destroyForcibly();
         }
+    }
+
+    /** Plugin jars are linked, not copied: each worker would otherwise hold its own copy. */
+    private static void link(@NotNull Path jar, @NotNull Path folder) throws IOException {
+        Files.createSymbolicLink(folder.resolve(jar.getFileName()), jar.toAbsolutePath());
     }
 
     private static int freePort() throws IOException {
