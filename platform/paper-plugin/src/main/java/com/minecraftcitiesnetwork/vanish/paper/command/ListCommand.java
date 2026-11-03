@@ -18,6 +18,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
@@ -72,11 +73,11 @@ public record ListCommand(@NotNull VanishPlugin plugin) {
         for (ListEntry entry : entries) {
             if (!(sender instanceof Player)) {
                 String key = entry.online() ? MessageKeys.LIST_ROW_PLAIN : MessageKeys.LIST_ROW_PLAIN_OFFLINE;
-                sender.sendMessage(messages.messageFor(key, MessageContainer.value("player", entry.name())));
+                sender.sendMessage(messages.messageFor(key, subjectTags(entry)));
                 continue;
             }
             String key = entry.online() ? MessageKeys.LIST_ROW_ONLINE : MessageKeys.LIST_ROW_OFFLINE;
-            Component row = messages.messageFor(key, MessageContainer.value("player", entry.name()));
+            Component row = messages.messageFor(key, subjectTags(entry));
             boolean clickable = clickable(sender, entry);
             row = row.hoverEvent(HoverEvent.showText(hover(entry, clickable)));
             if (clickable) {
@@ -84,6 +85,14 @@ public record ListCommand(@NotNull VanishPlugin plugin) {
             }
             sender.sendMessage(row);
         }
+    }
+
+    /** An online row carries every tag for its player; an offline row only the name. */
+    private @NotNull TagResolver subjectTags(@NotNull ListEntry entry) {
+        Player online = entry.online() ? this.plugin.getServer().getPlayer(entry.id()) : null;
+        return online == null
+                ? MessageContainer.value("player", entry.name())
+                : this.plugin.messageTags().forSubject(online);
     }
 
     private boolean clickable(@NotNull CommandSender sender, @NotNull ListEntry entry) {

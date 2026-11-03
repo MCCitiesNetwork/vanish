@@ -19,11 +19,11 @@ public final class Features {
         plugins.registerEvents(new ChatListener(plugin.settings(), plugin.vanishedPlayers(), plugin.messages()), plugin);
         plugins.registerEvents(new CommandListener(plugin.settings(), plugin.vanishedPlayers(), plugin.checker(),
                 plugin.messages(), plugin.getServer()), plugin);
-        plugins.registerEvents(new BroadcastListener(plugin.settings(), plugin.checker(), plugin.messages()), plugin);
+        plugins.registerEvents(new BroadcastListener(plugin.settings(), plugin.checker(), plugin.messages(), plugin.messageTags()), plugin);
         plugins.registerEvents(new StateChangeCommandListener(plugin.settings(), plugin.getServer(), plugin.getLogger()), plugin);
         plugins.registerEvents(new ServerListListener(plugin.settings(), plugin.vanishedPlayers(), plugin.getLogger()), plugin);
         plugins.registerEvents(new SuggestionFilterListener(plugin.settings(), plugin.registry()), plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, new ActionBarTask(plugin.settings(), plugin.vanishedPlayers(),
-                plugin.messages(), plugin.getServer(), plugin.getLogger()), ActionBarTask.PERIOD_TICKS, ActionBarTask.PERIOD_TICKS);
+                plugin.messages(), plugin.messageTags(), plugin.getServer(), plugin.getLogger()), ActionBarTask.PERIOD_TICKS, ActionBarTask.PERIOD_TICKS);
     }
 }

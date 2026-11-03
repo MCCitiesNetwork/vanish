@@ -68,6 +68,8 @@ val liveTest by tasks.registering(Test::class) {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform()
+    // MCProtocolLib's Netty loads a native library.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     dependsOn(downloadPaper, downloadPacketEvents, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
     systemProperty("vanish.live.paperJar", downloadPaper.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.plugins", listOf(
@@ -77,6 +79,14 @@ val liveTest by tasks.registering(Test::class) {
     ).joinToString(File.pathSeparator))
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)
+    systemProperty("vanish.live.messages",
+        project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/messages.yml").asFile.absolutePath)
+    // Every adapter module is installed; with its plugin missing, a module only logs one line.
+    val adapters = rootProject.subprojects.filter { it.path.startsWith(":platform:adapters:") }
+    adapters.forEach { dependsOn("${it.path}:shadowJar") }
+    systemProperty("vanish.live.modules", adapters.joinToString(File.pathSeparator) {
+        it.layout.buildDirectory.file("libs/${it.name}-${project.version}.jar").get().asFile.absolutePath
+    })
     systemProperty("vanish.live.runDir", layout.buildDirectory.dir("live-server").get().asFile.absolutePath)
     // One server per test class; classes run one after another.
     maxParallelForks = 1

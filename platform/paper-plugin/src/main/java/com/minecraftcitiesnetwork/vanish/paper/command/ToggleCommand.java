@@ -81,7 +81,7 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
         change.thenAccept(result -> {
             String key = ToggleReplies.self(result, vanishing);
             if (key != null) {
-                player.sendMessage(messages().messageFor(key));
+                player.sendMessage(messages().messageFor(key, this.plugin.messageTags().forSubject(player)));
             }
         });
     }
@@ -108,13 +108,13 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
                 switch (access) {
                     case ToggleAccess.Hidden _ -> notFound(sender, online.name());
                     case ToggleAccess.Protected _ -> sender.sendMessage(messages().messageFor(MessageKeys.VANISH_CANNOT_TOGGLE,
-                            MessageContainer.value("player", online.name())));
+                            this.plugin.messageTags().forSubject(targetPlayer)));
                     case ToggleAccess.Allowed _ -> {
                         boolean vanishing = forced != null ? forced : !this.plugin.vanishedPlayers().isVanished(online.id());
                         CompletableFuture<VanishChange> change = vanishing
                                 ? this.plugin.vanishService().vanish(online.id(), sender.getName(), silent)
                                 : this.plugin.vanishService().reappear(online.id(), sender.getName(), silent);
-                        change.thenAccept(result -> replyToActor(sender, result, vanishing, online.name()));
+                        change.thenAccept(result -> replyToActor(sender, result, vanishing, online.id(), online.name()));
                     }
                 }
             }
@@ -126,7 +126,7 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
                 }
                 boolean vanishing = forced != null ? forced : !this.plugin.vanishedPlayers().isVanished(offline.id());
                 this.plugin.vanishService().setOffline(offline.id(), offline.name(), vanishing, sender.getName())
-                        .thenAccept(result -> replyToActor(sender, result, vanishing, offline.name()));
+                        .thenAccept(result -> replyToActor(sender, result, vanishing, offline.id(), offline.name()));
             }
         }
     }
@@ -139,10 +139,15 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
         return ToggleCheck.check(console, self, targetProtected, hideInvisible, canSee);
     }
 
-    private void replyToActor(@NotNull CommandSender sender, @NotNull VanishChange result, boolean vanishing, @NotNull String name) {
+    /** Main thread: the change's future completes there. */
+    private void replyToActor(@NotNull CommandSender sender, @NotNull VanishChange result, boolean vanishing,
+                              @NotNull UUID target, @NotNull String name) {
         String key = ToggleReplies.actor(result, vanishing);
         if (key != null) {
-            sender.sendMessage(messages().messageFor(key, MessageContainer.value("player", name)));
+            Player online = this.plugin.getServer().getPlayer(target);
+            sender.sendMessage(messages().messageFor(key, online == null
+                    ? MessageContainer.value("player", name)
+                    : this.plugin.messageTags().forSubject(online)));
         }
     }
 

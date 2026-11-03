@@ -7,10 +7,12 @@ import com.minecraftcitiesnetwork.vanish.core.broadcast.BroadcastMessage;
 import com.minecraftcitiesnetwork.vanish.core.broadcast.BroadcastRule;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastAudience;
 import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import java.util.concurrent.atomic.AtomicReference;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -23,12 +25,14 @@ public final class BroadcastListener implements Listener {
     private final AtomicReference<VanishSettings> settings;
     private final VisibilityChecker checker;
     private final MessageContainer messages;
+    private final MessageTags tags;
 
     public BroadcastListener(@NotNull AtomicReference<VanishSettings> settings, @NotNull VisibilityChecker checker,
-                             @NotNull MessageContainer messages) {
+                             @NotNull MessageContainer messages, @NotNull MessageTags tags) {
         this.settings = settings;
         this.checker = checker;
         this.messages = messages;
+        this.tags = tags;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -48,6 +52,7 @@ public final class BroadcastListener implements Listener {
     private void broadcast(@NotNull Player subject, boolean silent, @NotNull String normalKey, @NotNull String staffKey) {
         BroadcastSettings broadcast = this.settings.get().messages().broadcast();
         BroadcastAudience audience = broadcast.audienceType();
+        TagResolver subjectTags = this.tags.forSubject(subject);
         for (Player viewer : subject.getServer().getOnlinePlayers()) {
             boolean isSubject = viewer.equals(subject);
             BroadcastMessage message = BroadcastRule.decide(audience == BroadcastAudience.PLAYERS_ONLY,
@@ -59,7 +64,7 @@ public final class BroadcastListener implements Listener {
                 case NONE -> null;
             };
             if (key != null) {
-                viewer.sendMessage(this.messages.messageFor(key, MessageContainer.value("player", subject.getName())));
+                viewer.sendMessage(this.messages.messageFor(key, subjectTags));
             }
         }
     }

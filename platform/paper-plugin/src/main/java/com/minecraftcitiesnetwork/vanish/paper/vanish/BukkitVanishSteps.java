@@ -7,9 +7,11 @@ import com.minecraftcitiesnetwork.vanish.api.event.PlayerVanishStateChangeEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerHideEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.FixedMetadataValue;
@@ -27,13 +29,15 @@ public final class BukkitVanishSteps implements VanishSteps {
     private final Server server;
     private final PlayerEffects effects;
     private final MessageContainer messages;
+    private final MessageTags tags;
 
     public BukkitVanishSteps(@NotNull Plugin plugin, @NotNull Server server, @NotNull PlayerEffects effects,
-                             @NotNull MessageContainer messages) {
+                             @NotNull MessageContainer messages, @NotNull MessageTags tags) {
         this.plugin = plugin;
         this.server = server;
         this.effects = effects;
         this.messages = messages;
+        this.tags = tags;
     }
 
     @Override
@@ -139,11 +143,12 @@ public final class BukkitVanishSteps implements VanishSteps {
         if (player == null) {
             return;
         }
+        TagResolver subject = this.tags.forSubject(player);
         player.sendMessage(actorName == null
-                ? this.messages.messageFor(MessageKeys.VANISH_VANISHED)
-                : this.messages.messageFor(MessageKeys.VANISH_ON_BY_OTHER, MessageContainer.value("actor", actorName)));
+                ? this.messages.messageFor(MessageKeys.VANISH_VANISHED, subject)
+                : this.messages.messageFor(MessageKeys.VANISH_ON_BY_OTHER, subject, MessageContainer.value("actor", actorName)));
         if (silent) {
-            player.sendMessage(this.messages.messageFor(MessageKeys.VANISH_APPLIED_SILENT));
+            player.sendMessage(this.messages.messageFor(MessageKeys.VANISH_APPLIED_SILENT, subject));
         }
     }
 
@@ -153,9 +158,10 @@ public final class BukkitVanishSteps implements VanishSteps {
         if (player == null) {
             return;
         }
+        TagResolver subject = this.tags.forSubject(player);
         player.sendMessage(actorName == null
-                ? this.messages.messageFor(MessageKeys.VANISH_VISIBLE)
-                : this.messages.messageFor(MessageKeys.VANISH_OFF_BY_OTHER, MessageContainer.value("actor", actorName)));
+                ? this.messages.messageFor(MessageKeys.VANISH_VISIBLE, subject)
+                : this.messages.messageFor(MessageKeys.VANISH_OFF_BY_OTHER, subject, MessageContainer.value("actor", actorName)));
     }
 
     @Override

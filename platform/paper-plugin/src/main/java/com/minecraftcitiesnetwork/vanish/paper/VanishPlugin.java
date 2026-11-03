@@ -21,6 +21,7 @@ import com.minecraftcitiesnetwork.vanish.paper.listener.ConnectionListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.JoinListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.QuitListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.WorldChangeListener;
+import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessagesLoader;
 import com.minecraftcitiesnetwork.vanish.paper.names.PlayerNames;
 import com.minecraftcitiesnetwork.vanish.paper.packet.Packets;
@@ -84,6 +85,7 @@ public final class VanishPlugin extends JavaPlugin {
     private @Nullable LevelPermissions levelPermissions;
     private @Nullable PacketListenerCommon packetListener;
     private @Nullable SilentChestListener silentChestListener;
+    private @Nullable MessageTags messageTags;
 
     @Override
     public void onEnable() {
@@ -124,10 +126,12 @@ public final class VanishPlugin extends JavaPlugin {
         Executor mainThread = getServer().getScheduler().getMainThreadExecutor(this);
         this.mainThreadExecutor = mainThread;
         this.playerNames.set(ServerCachePlayerNames.forServer(getServer()));
+        MessageTags tags = new MessageTags(this.sessions, () -> getServer().getTPS()[0], getLogger());
+        this.messageTags = tags;
 
         PlayerEffects effects = new PlayerEffects(this.settings);
         VanishService service = new VanishService(this.vanishedPlayers, this.registry, this.checker, store,
-                new BukkitVanishSteps(this, getServer(), effects, this.messages),
+                new BukkitVanishSteps(this, getServer(), effects, this.messages, tags),
                 () -> this.settings.get().invisibility().defaultItemPickups(), mainThread, getLogger());
         this.vanishService = service;
         LevelPermissions levels = new LevelPermissions(getServer().getPluginManager());
@@ -138,11 +142,11 @@ public final class VanishPlugin extends JavaPlugin {
                 this::applyReload, executor, mainThread, getLogger(), System::nanoTime);
 
         JoinListener joinListener = new JoinListener(this, this.settings, this.pendingJoins, this.sessions,
-                this.vanishedPlayers, this.registry, this.checker, service, store, effects, this.messages, getLogger());
+                this.vanishedPlayers, this.registry, this.checker, service, store, effects, this.messages, tags, getLogger());
         getServer().getPluginManager().registerEvents(new ConnectionListener(store, this.pendingJoins, this.settings, getLogger()), this);
         getServer().getPluginManager().registerEvents(joinListener, this);
         getServer().getPluginManager().registerEvents(new QuitListener(this, this.settings, this.sessions,
-                this.vanishedPlayers, this.registry, this.checker, service, effects, this.messages), this);
+                this.vanishedPlayers, this.registry, this.checker, service, effects, this.messages, tags), this);
         getServer().getPluginManager().registerEvents(new WorldChangeListener(this, this.settings,
                 this.vanishedPlayers, service, effects), this);
 
@@ -229,6 +233,11 @@ public final class VanishPlugin extends JavaPlugin {
 
     public @NotNull MessageContainer messages() {
         return this.messages;
+    }
+
+    /** Every tag for a message about an online player; modules add their own tags through it. */
+    public @NotNull MessageTags messageTags() {
+        return Objects.requireNonNull(this.messageTags, "Vanish is not enabled");
     }
 
     public @NotNull AtomicReference<PlayerNames> playerNames() {

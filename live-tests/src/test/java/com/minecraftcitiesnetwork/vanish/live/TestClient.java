@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -314,6 +315,11 @@ final class TestClient implements AutoCloseable {
 
     boolean received(@NotNull String text) {
         return this.chat.stream().anyMatch(line -> line.contains(text));
+    }
+
+    /** The first chat line matching the pattern in full, or an empty string. */
+    @NotNull String firstChatMatching(@NotNull Pattern pattern) {
+        return this.chat.stream().filter(line -> pattern.matcher(line).matches()).findFirst().orElse("");
     }
 
     /** Asks the server for suggestions, as a client does when the player presses Tab. */

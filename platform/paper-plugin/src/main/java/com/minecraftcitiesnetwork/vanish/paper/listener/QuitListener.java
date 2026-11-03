@@ -9,6 +9,7 @@ import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import com.minecraftcitiesnetwork.vanish.paper.settings.MessageSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import com.minecraftcitiesnetwork.vanish.paper.vanish.PlayerEffects;
@@ -38,12 +39,13 @@ public final class QuitListener implements Listener {
     private final VanishService service;
     private final PlayerEffects effects;
     private final MessageContainer messages;
+    private final MessageTags tags;
 
     public QuitListener(@NotNull Plugin plugin, @NotNull AtomicReference<VanishSettings> settings,
                         @NotNull Sessions sessions, @NotNull VanishedPlayers vanished,
                         @NotNull VisibilityRegistry registry, @NotNull VisibilityChecker checker,
                         @NotNull VanishService service, @NotNull PlayerEffects effects,
-                        @NotNull MessageContainer messages) {
+                        @NotNull MessageContainer messages, @NotNull MessageTags tags) {
         this.plugin = plugin;
         this.settings = settings;
         this.sessions = sessions;
@@ -53,6 +55,7 @@ public final class QuitListener implements Listener {
         this.service = service;
         this.effects = effects;
         this.messages = messages;
+        this.tags = tags;
     }
 
     @EventHandler
@@ -71,7 +74,7 @@ public final class QuitListener implements Listener {
             event.quitMessage(null);
             if (messageSettings.announceRealJoinQuitToStaff()) {
                 // Sent while the player still counts as vanished, so only those who could see them are told.
-                StaffNotices.send(player, MessageKeys.BROADCAST_SILENT_QUIT_STAFF, this.checker, this.messages);
+                StaffNotices.send(player, MessageKeys.BROADCAST_SILENT_QUIT_STAFF, this.checker, this.messages, this.tags);
             }
         }
         if (reappear) {

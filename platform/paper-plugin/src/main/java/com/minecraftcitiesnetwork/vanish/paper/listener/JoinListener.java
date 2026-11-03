@@ -16,6 +16,7 @@ import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
+import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import com.minecraftcitiesnetwork.vanish.paper.settings.GameModeSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.MessageSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
@@ -51,13 +52,14 @@ public final class JoinListener implements Listener {
     private final VanishStateStore store;
     private final PlayerEffects effects;
     private final MessageContainer messages;
+    private final MessageTags tags;
     private final Logger logger;
 
     public JoinListener(@NotNull Plugin plugin, @NotNull AtomicReference<VanishSettings> settings,
                         @NotNull PendingJoins pending, @NotNull Sessions sessions, @NotNull VanishedPlayers vanished,
                         @NotNull VisibilityRegistry registry, @NotNull VisibilityChecker checker,
                         @NotNull VanishService service, @NotNull VanishStateStore store, @NotNull PlayerEffects effects,
-                        @NotNull MessageContainer messages, @NotNull Logger logger) {
+                        @NotNull MessageContainer messages, @NotNull MessageTags tags, @NotNull Logger logger) {
         this.plugin = plugin;
         this.settings = settings;
         this.pending = pending;
@@ -69,6 +71,7 @@ public final class JoinListener implements Listener {
         this.store = store;
         this.effects = effects;
         this.messages = messages;
+        this.tags = tags;
         this.logger = logger;
     }
 
@@ -121,11 +124,11 @@ public final class JoinListener implements Listener {
         if (settingsNow.hideRealJoinQuit()) {
             event.joinMessage(null);
             if (settingsNow.announceRealJoinQuitToStaff()) {
-                StaffNotices.send(player, MessageKeys.BROADCAST_SILENT_JOIN_STAFF, this.checker, this.messages);
+                StaffNotices.send(player, MessageKeys.BROADCAST_SILENT_JOIN_STAFF, this.checker, this.messages, this.tags);
             }
         }
         if (settingsNow.remindVanishedOnJoin()) {
-            player.sendMessage(this.messages.messageFor(MessageKeys.VANISH_REMINDER));
+            player.sendMessage(this.messages.messageFor(MessageKeys.VANISH_REMINDER, this.tags.forSubject(player)));
         }
     }
 

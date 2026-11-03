@@ -53,10 +53,39 @@ final class LiveServer implements AutoCloseable {
     }
 
     /**
-     * @param ops                names to make operators, who hold every Vanish permission by default
+     * What a test class's server starts with.
+     *
+     * @param ops                 names to make operators, who hold every Vanish permission by default
      * @param settingReplacements pairs of exact lines in the bundled settings.yml and their replacements
+     * @param messageReplacements pairs of exact lines in the bundled messages.yml and their replacements
+     * @param extraPluginProperties system properties naming further plugin jars to install, such as PlaceholderAPI
      */
+    record Setup(@NotNull List<String> ops, @NotNull Map<String, String> settingReplacements,
+                 @NotNull Map<String, String> messageReplacements, @NotNull List<String> extraPluginProperties) {
+
+        Setup(@NotNull List<String> ops) {
+            this(ops, Map.of(), Map.of(), List.of());
+        }
+
+        @NotNull Setup settings(@NotNull Map<String, String> replacements) {
+            return new Setup(this.ops, replacements, this.messageReplacements, this.extraPluginProperties);
+        }
+
+        @NotNull Setup messages(@NotNull Map<String, String> replacements) {
+            return new Setup(this.ops, this.settingReplacements, replacements, this.extraPluginProperties);
+        }
+
+        @NotNull Setup plugins(@NotNull String... properties) {
+            return new Setup(this.ops, this.settingReplacements, this.messageReplacements, List.of(properties));
+        }
+    }
+
     static @NotNull LiveServer start(@NotNull List<String> ops, @NotNull Map<String, String> settingReplacements) throws IOException {
+        return start(new Setup(ops).settings(settingReplacements));
+    }
+
+    /** Installs Vanish, PacketEvents, the companion and every adapter module, then starts the server. */
+    static @NotNull LiveServer start(@NotNull Setup setup) throws IOException {
         Path runDir = Path.of(System.getProperty("vanish.live.runDir"));
         Path plugins = runDir.resolve("plugins");
         Files.createDirectories(plugins);
@@ -66,19 +95,27 @@ final class LiveServer implements AutoCloseable {
             }
         }
         deleteRecursively(plugins.resolve("Vanish"));
-        for (String jar : System.getProperty("vanish.live.plugins").split(File.pathSeparator)) {
+        List<String> jars = new ArrayList<>(List.of(System.getProperty("vanish.live.plugins").split(File.pathSeparator)));
+        for (String property : setup.extraPluginProperties()) {
+            jars.add(System.getProperty(property));
+        }
+        for (String jar : jars) {
             Path source = Path.of(jar);
             Files.copy(source, plugins.resolve(source.getFileName()));
         }
-        String settings = Files.readString(Path.of(System.getProperty("vanish.live.settings")), StandardCharsets.UTF_8);
-        for (Map.Entry<String, String> replacement : settingReplacements.entrySet()) {
-            if (!settings.contains(replacement.getKey())) {
-                throw new IllegalArgumentException("settings.yml has no line '" + replacement.getKey() + "'");
+        Path vanishFolder = plugins.resolve("Vanish");
+        Files.createDirectories(vanishFolder.resolve("modules"));
+        for (String jar : System.getProperty("vanish.live.modules").split(File.pathSeparator)) {
+            if (jar.isBlank()) {
+                continue;
             }
-            settings = settings.replace(replacement.getKey(), replacement.getValue());
+            Path source = Path.of(jar);
+            Files.copy(source, vanishFolder.resolve("modules").resolve(source.getFileName()));
         }
-        Files.createDirectories(plugins.resolve("Vanish"));
-        Files.writeString(plugins.resolve("Vanish").resolve("settings.yml"), settings, StandardCharsets.UTF_8);
+        writeReplaced(Path.of(System.getProperty("vanish.live.settings")), setup.settingReplacements(),
+                vanishFolder.resolve("settings.yml"));
+        writeReplaced(Path.of(System.getProperty("vanish.live.messages")), setup.messageReplacements(),
+                vanishFolder.resolve("messages.yml"));
 
         int port = freePort();
         Files.writeString(runDir.resolve("eula.txt"), "eula=true\n", StandardCharsets.UTF_8);
@@ -87,7 +124,7 @@ final class LiveServer implements AutoCloseable {
                 "spawn-protection=0", "view-distance=4", "simulation-distance=4", "spawn-monsters=false", ""),
                 StandardCharsets.UTF_8);
         List<String> opEntries = new ArrayList<>();
-        for (String op : ops) {
+        for (String op : setup.ops()) {
             opEntries.add("{\"uuid\":\"" + TestClient.offlineUuid(op) + "\",\"name\":\"" + op
                     + "\",\"level\":4,\"bypassesPlayerLimit\":false}");
         }
@@ -101,6 +138,19 @@ final class LiveServer implements AutoCloseable {
         LiveServer server = new LiveServer(process, port);
         server.awaitLog("Done (", START_TIMEOUT);
         return server;
+    }
+
+    /** Copies a bundled file with exact lines replaced; a line that does not exist is a mistake in the test. */
+    private static void writeReplaced(@NotNull Path bundled, @NotNull Map<String, String> replacements, @NotNull Path target)
+            throws IOException {
+        String text = Files.readString(bundled, StandardCharsets.UTF_8);
+        for (Map.Entry<String, String> replacement : replacements.entrySet()) {
+            if (!text.contains(replacement.getKey())) {
+                throw new IllegalArgumentException(bundled.getFileName() + " has no line '" + replacement.getKey() + "'");
+            }
+            text = text.replace(replacement.getKey(), replacement.getValue());
+        }
+        Files.writeString(target, text, StandardCharsets.UTF_8);
     }
 
     int port() {
