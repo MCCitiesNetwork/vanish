@@ -2,24 +2,32 @@ package com.minecraftcitiesnetwork.vanish.live;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.kyori.adventure.text.Component;
 import org.geysermc.mcprotocollib.network.ClientSession;
 import org.geysermc.mcprotocollib.network.Session;
 import org.geysermc.mcprotocollib.network.event.session.SessionAdapter;
 import org.geysermc.mcprotocollib.network.factory.ClientNetworkSessionFactory;
 import org.geysermc.mcprotocollib.network.packet.Packet;
+import org.geysermc.mcprotocollib.protocol.MinecraftConstants;
 import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
 import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntry;
 import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntryAction;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
+import org.geysermc.mcprotocollib.protocol.data.status.ServerStatusInfo;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoRemovePacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoUpdatePacket;
@@ -28,6 +36,7 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.Clie
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveEntitiesPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundPlayerPositionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundAcceptTeleportationPacket;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -45,6 +54,8 @@ final class TestClient implements AutoCloseable {
     private final Map<Integer, UUID> playerEntities = new ConcurrentHashMap<>();
     private final Set<UUID> everTold = ConcurrentHashMap.newKeySet();
     private final List<String> chat = new CopyOnWriteArrayList<>();
+    private final AtomicInteger nextTransaction = new AtomicInteger(1);
+    private final Map<Integer, CompletableFuture<List<String>>> pendingSuggestions = new ConcurrentHashMap<>();
 
     private TestClient(@NotNull String name, int port) {
         this.name = name;
@@ -99,6 +110,12 @@ final class TestClient implements AutoCloseable {
                 }
             }
             case ClientboundSystemChatPacket message -> this.chat.add(PlainText.of(message.getContent()));
+            case ClientboundCommandSuggestionsPacket answer -> {
+                CompletableFuture<List<String>> pending = this.pendingSuggestions.remove(answer.getTransactionId());
+                if (pending != null) {
+                    pending.complete(Arrays.asList(answer.getMatches()));
+                }
+            }
             default -> {
                 // Other packets are not tracked.
             }
@@ -144,6 +161,40 @@ final class TestClient implements AutoCloseable {
 
     boolean received(@NotNull String text) {
         return this.chat.stream().anyMatch(line -> line.contains(text));
+    }
+
+    /** Asks the server for suggestions, as a client does when the player presses Tab. */
+    @NotNull List<String> suggestions(@NotNull String text) {
+        int transaction = this.nextTransaction.getAndIncrement();
+        CompletableFuture<List<String>> answer = new CompletableFuture<>();
+        this.pendingSuggestions.put(transaction, answer);
+        this.session.send(new ServerboundCommandSuggestionPacket(transaction, text));
+        try {
+            return answer.get(Await.TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        } catch (TimeoutException ex) {
+            // Paper sends nothing when no suggestion is left, so silence means none.
+            return List.of();
+        } catch (InterruptedException | ExecutionException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /** Pings the server list, as the multiplayer screen does. */
+    static @NotNull ServerStatusInfo ping(int port) {
+        CompletableFuture<ServerStatusInfo> answer = new CompletableFuture<>();
+        ClientSession pinger = ClientNetworkSessionFactory.factory()
+                .setRemoteSocketAddress(new InetSocketAddress("127.0.0.1", port))
+                .setProtocol(new MinecraftProtocol())
+                .create();
+        pinger.setFlag(MinecraftConstants.SERVER_INFO_HANDLER_KEY, (session, info) -> answer.complete(info));
+        pinger.connect();
+        try {
+            return answer.get(Await.TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | TimeoutException ex) {
+            throw new IllegalStateException("The server list ping got no answer", ex);
+        } finally {
+            pinger.disconnect(Component.text("Ping finished"));
+        }
     }
 
     void command(@NotNull String command) {
