@@ -1,24 +1,49 @@
 package com.minecraftcitiesnetwork.vanish.paper;
 
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import com.minecraftcitiesnetwork.vanish.api.VanishApi;
 import com.minecraftcitiesnetwork.vanish.core.compat.PacketEventsVersion;
+import com.minecraftcitiesnetwork.vanish.core.join.PendingJoins;
+import com.minecraftcitiesnetwork.vanish.core.permission.AccessResolver;
+import com.minecraftcitiesnetwork.vanish.core.state.Session;
+import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
+import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
+import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
+import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityPolicy;
+import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
+import com.minecraftcitiesnetwork.vanish.paper.listener.ConnectionListener;
+import com.minecraftcitiesnetwork.vanish.paper.listener.JoinListener;
+import com.minecraftcitiesnetwork.vanish.paper.listener.QuitListener;
+import com.minecraftcitiesnetwork.vanish.paper.listener.WorldChangeListener;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessagesLoader;
 import com.minecraftcitiesnetwork.vanish.paper.names.PlayerNames;
 import com.minecraftcitiesnetwork.vanish.paper.names.ServerCachePlayerNames;
+import com.minecraftcitiesnetwork.vanish.paper.permission.LevelPermissions;
+import com.minecraftcitiesnetwork.vanish.paper.reload.ReloadService;
+import com.minecraftcitiesnetwork.vanish.paper.settings.LayerSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.SettingsLoader;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateRepository;
+import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateStore;
 import com.minecraftcitiesnetwork.vanish.paper.storage.sqlite.SqliteDatabase;
+import com.minecraftcitiesnetwork.vanish.paper.vanish.BukkitVanishSteps;
+import com.minecraftcitiesnetwork.vanish.paper.vanish.PlayerEffects;
+import com.minecraftcitiesnetwork.vanish.paper.vanish.VanishApiService;
+import com.minecraftcitiesnetwork.vanish.paper.vanish.VanishService;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.Objects;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,11 +56,20 @@ public final class VanishPlugin extends JavaPlugin {
     private final AtomicReference<VanishSettings> settings = new AtomicReference<>();
     private final MessageContainer messages = new MessageContainer();
     private final AtomicReference<PlayerNames> playerNames = new AtomicReference<>();
+    private final VanishedPlayers vanishedPlayers = new VanishedPlayers();
+    private final Sessions sessions = new Sessions();
+    private final VisibilityRegistry registry = new VisibilityRegistry();
+    private final PendingJoins pendingJoins = new PendingJoins();
+    private final VisibilityChecker checker = new VisibilityChecker(this.vanishedPlayers, this.sessions,
+            () -> policyOf(this.settings.get().layers()));
 
     private @Nullable ExecutorService databaseExecutor;
     private @Nullable SqliteDatabase database;
-    private @Nullable VanishStateRepository states;
+    private @Nullable VanishStateStore stateStore;
     private @Nullable Executor mainThreadExecutor;
+    private @Nullable VanishService vanishService;
+    private @Nullable ReloadService reloadService;
+    private @Nullable LevelPermissions levelPermissions;
 
     @Override
     public void onEnable() {
@@ -61,14 +95,62 @@ public final class VanishPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        this.databaseExecutor = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Vanish Database").factory());
-        this.states = new VanishStateRepository(openedDatabase, this.databaseExecutor);
-        this.mainThreadExecutor = getServer().getScheduler().getMainThreadExecutor(this);
+        ExecutorService executor = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("Vanish Database").factory());
+        this.databaseExecutor = executor;
+        VanishStateRepository store = new VanishStateRepository(openedDatabase, executor);
+        this.stateStore = store;
+        try {
+            // Blocking once, during enable, before the server ticks: every check needs this set.
+            this.vanishedPlayers.replaceAll(store.vanishedPlayers().join());
+        } catch (CompletionException ex) {
+            getLogger().log(Level.SEVERE, "Could not read vanished players from vanish.db; disabling.", ex);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        Executor mainThread = getServer().getScheduler().getMainThreadExecutor(this);
+        this.mainThreadExecutor = mainThread;
         this.playerNames.set(ServerCachePlayerNames.forServer(getServer()));
+
+        PlayerEffects effects = new PlayerEffects(this.settings);
+        VanishService service = new VanishService(this.vanishedPlayers, this.registry, this.checker, store,
+                new BukkitVanishSteps(this, getServer(), effects, this.messages),
+                () -> this.settings.get().invisibility().defaultItemPickups(), mainThread, getLogger());
+        this.vanishService = service;
+        LevelPermissions levels = new LevelPermissions(getServer().getPluginManager());
+        levels.update(this.settings.get().layers().maxLevel());
+        this.levelPermissions = levels;
+        this.reloadService = new ReloadService(() -> SettingsLoader.load(dataFolder, getLogger()),
+                () -> MessagesLoader.read(dataFolder, getLogger()), this.settings, this.messages,
+                this::applyReload, executor, mainThread, getLogger(), System::nanoTime);
+
+        JoinListener joinListener = new JoinListener(this, this.settings, this.pendingJoins, this.sessions,
+                this.vanishedPlayers, this.registry, this.checker, service, store, effects, this.messages, getLogger());
+        getServer().getPluginManager().registerEvents(new ConnectionListener(store, this.pendingJoins, this.settings, getLogger()), this);
+        getServer().getPluginManager().registerEvents(joinListener, this);
+        getServer().getPluginManager().registerEvents(new QuitListener(this, this.settings, this.sessions,
+                this.vanishedPlayers, this.registry, this.checker, service, effects, this.messages), this);
+        getServer().getPluginManager().registerEvents(new WorldChangeListener(this, this.settings,
+                this.vanishedPlayers, service, effects), this);
+
+        // Players already online after /reload or a plugin manager: sessions first, then visibility.
+        for (Player player : getServer().getOnlinePlayers()) {
+            joinListener.adopt(player);
+        }
+
+        getServer().getServicesManager().register(VanishApi.class, new VanishApiService(this.vanishedPlayers,
+                this.checker, this.sessions, service, id -> getServer().getPlayer(id) != null, this.playerNames::get,
+                mainThread, getServer()::isPrimaryThread), this, ServicePriority.Normal);
     }
 
     @Override
     public void onDisable() {
+        getServer().getServicesManager().unregisterAll(this);
+        if (this.vanishService != null) {
+            this.vanishService.revealAllForShutdown();
+        }
+        if (this.levelPermissions != null) {
+            this.levelPermissions.removeAll();
+        }
         ExecutorService executor = this.databaseExecutor;
         if (executor != null) {
             // shutdown, not shutdownNow: queued writes hold vanish state, and dropping them would
@@ -87,6 +169,22 @@ public final class VanishPlugin extends JavaPlugin {
         if (this.database != null) {
             this.database.close();
         }
+    }
+
+    /** Runs on the main thread after a reload swapped settings and messages. */
+    private void applyReload() {
+        VanishSettings current = this.settings.get();
+        Objects.requireNonNull(this.levelPermissions).update(current.layers().maxLevel());
+        for (Player player : getServer().getOnlinePlayers()) {
+            this.sessions.update(player.getUniqueId(), session -> new Session(
+                    AccessResolver.resolve(player::hasPermission, current.layers().enabled(), current.layers().maxLevel()),
+                    session.itemPickups()));
+        }
+        Objects.requireNonNull(this.vanishService).recheckAll();
+    }
+
+    private static @NotNull VisibilityPolicy policyOf(@NotNull LayerSettings layers) {
+        return new VisibilityPolicy(layers.enabled(), layers.seePermissionEnabled());
     }
 
     private boolean packetEventsIsSupported() {
@@ -110,5 +208,33 @@ public final class VanishPlugin extends JavaPlugin {
 
     public @NotNull AtomicReference<PlayerNames> playerNames() {
         return this.playerNames;
+    }
+
+    public @NotNull VanishedPlayers vanishedPlayers() {
+        return this.vanishedPlayers;
+    }
+
+    public @NotNull Sessions sessions() {
+        return this.sessions;
+    }
+
+    public @NotNull VisibilityChecker checker() {
+        return this.checker;
+    }
+
+    public @NotNull VanishService vanishService() {
+        return Objects.requireNonNull(this.vanishService, "Vanish is not enabled");
+    }
+
+    public @NotNull ReloadService reloadService() {
+        return Objects.requireNonNull(this.reloadService, "Vanish is not enabled");
+    }
+
+    public @NotNull VanishStateStore stateStore() {
+        return Objects.requireNonNull(this.stateStore, "Vanish is not enabled");
+    }
+
+    public @NotNull Executor mainThreadExecutor() {
+        return Objects.requireNonNull(this.mainThreadExecutor, "Vanish is not enabled");
     }
 }
