@@ -15,6 +15,87 @@ dependencies:
     Vault: { load: BEFORE, required: false, join-classpath: true }
     Namebook: { load: BEFORE, required: false, join-classpath: true }
 
-# Every permission is declared here with a description and a default. Plan 2 adds them with the
-# commands that check them.
-permissions: {}
+# Every node is declared here with a description and a default. Level nodes (vanish.use.levelN,
+# vanish.see.levelN, vanish.command.setlevel.N) are registered at start-up from max-level.
+permissions:
+  vanish.command.toggle:
+    description: Vanish and reappear with /vanish.
+    default: op
+  vanish.command.toggle.others:
+    description: Vanish or reveal other players, online or offline.
+    default: op
+  vanish.command.toggle.silent:
+    description: Vanish or reappear with --silent, so nobody is told.
+    default: op
+  vanish.command.list:
+    description: List vanished players with /vanish list.
+    default: op
+  vanish.command.help:
+    description: Show Vanish's commands with /vanish help.
+    default: op
+  vanish.command.reload:
+    description: Reload settings.yml and messages.yml with /vanish reload.
+    default: op
+  vanish.command.pickups:
+    description: Toggle item pickups while vanished with /vanish pickups.
+    default: op
+  vanish.command.setlevel:
+    description: Change your vanish level with /vanish setlevel.
+    default: op
+  vanish.see:
+    description: See vanished players.
+    default: op
+  vanish.joinvanished:
+    description: Vanish automatically on join when auto-vanish-on-join is on.
+    default: op
+  vanish.toggle.protected:
+    description: Other players cannot change this player's vanish state.
+    default: op
+  vanish.reappear-on-quit.bypass:
+    description: Stay vanished on quit when reappear-on-quit is on.
+    default: op
+  vanish.fly:
+    description: Allowed to fly while vanished.
+    default: op
+  vanish.keepfly:
+    description: Keep flight when reappearing.
+    default: op
+  vanish.gamemode:
+    description: Game mode changes on vanish and reappear apply, when require-permission is on.
+    default: op
+  vanish.silentchest:
+    description: Open containers silently while vanished.
+    default: op
+  vanish.switch:
+    description: Double-tap sneak to switch game mode while vanished.
+    default: op
+  vanish.restrictions.damage.bypass:
+    description: Hit entities while vanished, when prevent-hitting-entities is on.
+    default: op
+  vanish.restrictions.drop.bypass:
+    description: Drop items while vanished, when prevent-dropping-items is on.
+    default: op
+  vanish.restrictions.break.bypass:
+    description: Break blocks while vanished, when prevent-block-breaking is on.
+    default: op
+  vanish.restrictions.place.bypass:
+    description: Place blocks while vanished, when prevent-block-placing is on.
+    default: op
+  vanish.restrictions.interact.bypass:
+    description: Interact while vanished, when prevent-interact is on.
+    default: op
+  vanish.restrictions.own-inventory.bypass:
+    description: Change your own inventory while vanished, when prevent-own-inventory is on.
+    default: op
+  vanish.restrictions.other-inventory.bypass:
+    description: Change other inventories while vanished, when prevent-other-inventory is on.
+    default: op
+  vanish.restrictions.creative.bypass:
+    description: Take creative items while vanished, when prevent-creative-grab is on.
+    default: op
+  vanish.restrictions.spectator-teleport.bypass:
+    description: Teleport through the spectator menu while vanished, when prevent-spectator-teleport is on.
+    default: op
+  vanish.restrictions.commands.bypass:
+    description: Use commands on the vanished command list.
+    default: op
