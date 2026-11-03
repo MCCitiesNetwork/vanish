@@ -28,6 +28,15 @@ class ServerCachePlayerNamesTest {
     }
 
     @Test
+    void aBlankNameIsUnknownWithoutAskingTheServer() {
+        PlayerNames strict = new ServerCachePlayerNames(name -> {
+            throw new IllegalArgumentException("Name cannot be empty");
+        }, uuid -> Optional.empty());
+        Assertions.assertEquals(Optional.empty(), strict.uuidOf("").join());
+        Assertions.assertEquals(Optional.empty(), strict.uuidOf("  ").join());
+    }
+
+    @Test
     void aKnownUuidResolvesToItsName() {
         Assertions.assertEquals(Optional.of("Alex"), this.names.nameOf(ALEX).join());
     }

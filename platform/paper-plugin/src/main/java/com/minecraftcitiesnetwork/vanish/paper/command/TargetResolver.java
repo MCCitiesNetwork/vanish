@@ -27,6 +27,9 @@ public final class TargetResolver {
     }
 
     public @NotNull CompletableFuture<Target> resolve(@NotNull String input) {
+        if (input.isBlank()) {
+            return CompletableFuture.completedFuture(new Target.Unknown(input));
+        }
         Optional<Target.Online> online = this.onlineByName.apply(input);
         if (online.isPresent()) {
             return CompletableFuture.completedFuture(online.get());

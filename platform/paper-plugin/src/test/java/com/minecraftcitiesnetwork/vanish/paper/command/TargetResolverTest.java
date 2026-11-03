@@ -40,6 +40,15 @@ class TargetResolverTest {
     }
 
     @Test
+    void blankInputIsUnknownWithoutALookup() {
+        TargetResolver failingLookups = new TargetResolver(name -> Optional.empty(), id -> Optional.empty(), () -> {
+            throw new AssertionError("a blank name must not be looked up");
+        });
+        Assertions.assertEquals(new Target.Unknown(""), failingLookups.resolve("").join());
+        Assertions.assertEquals(new Target.Unknown(" "), failingLookups.resolve(" ").join());
+    }
+
+    @Test
     void anUnknownNameIsReported() {
         Assertions.assertEquals(new Target.Unknown("Nobody"), this.resolver.resolve("Nobody").join());
     }

@@ -138,6 +138,10 @@ final class TestClient implements AutoCloseable {
         this.everTold.remove(other);
     }
 
+    void clearChat() {
+        this.chat.clear();
+    }
+
     boolean received(@NotNull String text) {
         return this.chat.stream().anyMatch(line -> line.contains(text));
     }

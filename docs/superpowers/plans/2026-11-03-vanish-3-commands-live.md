@@ -32,6 +32,14 @@ MCProtocolLib, the client library GeyserMC maintains, has spoken 26.3 natively (
 - **One new message key, `common.internal-error`,** for an exception thrown inside a command. The cause is logged.
 - **A subcommand name beats a player name,** as the spec says: Cloud tries literals before the player argument. A player named `list` is reached with `/vanish on list`.
 
+## Changes made while building
+
+- **Task 3** has 12 tests, not 10.
+- **Task 5:** in a Gradle Kotlin script `java` names the Java extension, so `java.net.URI` does not resolve. The build script imports `URI` and `MessageDigest` instead.
+- **Task 6, product bug:** `/vanish on -s` failed. Cloud's flag-yielding parser reports the optional player as present but empty when a flag follows straight on, and Paper's `getOfflinePlayerIfCached("")` throws. The command now treats a blank player as absent, `TargetResolver` answers `Unknown` for blank input without a lookup, and `ServerCachePlayerNames` never passes a blank name to Paper. Each has a unit test.
+- **Task 6, test bug:** J1 counted Alex's first, visible join as a leaked join message. The client clears its chat before the rejoin.
+- **Task 6, sensitivity:** breaking `hideFromViewersWhoCannotSee` fails V1, J1, the staff and console tests; J2 passes, because a late joiner is hidden by `applyJoin`. Breaking `applyJoin`'s hide fails J2. Both were restored.
+
 ## Baseline
 
 `main` at `cf6a191`: 158 tests, all passing.

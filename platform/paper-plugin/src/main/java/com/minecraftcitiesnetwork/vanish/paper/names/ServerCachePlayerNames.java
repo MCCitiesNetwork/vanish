@@ -37,6 +37,10 @@ public final class ServerCachePlayerNames implements PlayerNames {
 
     @Override
     public @NotNull CompletableFuture<Optional<UUID>> uuidOf(@NotNull String name) {
+        if (name.isBlank()) {
+            // Paper's getOfflinePlayerIfCached throws on an empty name.
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
         return CompletableFuture.completedFuture(this.cachedUuidByName.apply(name));
     }
 

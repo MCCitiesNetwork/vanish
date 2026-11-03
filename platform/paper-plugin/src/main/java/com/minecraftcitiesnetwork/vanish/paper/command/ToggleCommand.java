@@ -49,13 +49,14 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
                     .handler(context -> {
                         boolean silent = context.flags().isPresent(SILENT);
                         CommandSender sender = context.sender().source();
-                        Optional<String> player = context.optional(PLAYER);
+                        // The flag-yielding parser reports an empty player when a flag follows straight on.
+                        Optional<String> player = context.<String>optional(PLAYER).map(String::strip).filter(name -> !name.isEmpty());
                         if (player.isPresent()) {
                             if (!sender.hasPermission(Permissions.COMMAND_TOGGLE_OTHERS)) {
                                 VanishCommands.reply(sender, messages(), MessageKeys.COMMON_NO_PERMISSION);
                                 return;
                             }
-                            toggleOther(sender, player.get().strip(), vanishing, silent);
+                            toggleOther(sender, player.get(), vanishing, silent);
                         } else if (sender instanceof Player self) {
                             toggleSelf(self, vanishing, silent);
                         } else {
