@@ -28,10 +28,10 @@ class ModuleLiveTest {
 
     @Test
     void eachModuleSaysItsPluginIsMissing() {
-        for (String line : List.of("PlaceholderAPI is not installed; placeholderapi-adapter does nothing.",
-                "Vault is not installed; vault-adapter does nothing.",
-                "Namebook is not installed; namebook-adapter does nothing.")) {
-            server.awaitLog(line, Duration.ofSeconds(5));
+        for (String module : List.of("PlaceholderAPI:placeholderapi", "Vault:vault", "Namebook:namebook", "Essentials:essentials",
+                "LibsDisguises:libsdisguises", "DiscordSRV:discordsrv", "OpenInv:openinv")) {
+            String[] parts = module.split(":");
+            server.awaitLog(parts[0] + " is not installed; " + parts[1] + "-adapter does nothing.", Duration.ofSeconds(5));
         }
     }
 

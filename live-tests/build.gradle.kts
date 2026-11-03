@@ -62,6 +62,34 @@ val downloadPlaceholderApi by tasks.registering(DownloadFile::class) {
     destination.set(layout.buildDirectory.file("downloads/placeholderapi.jar"))
 }
 
+// Partner plugins for the module live tests, each checked against its published checksum (Modrinth's
+// SHA-512, or GitHub's SHA-256). Vault 1.7.3 predates GitHub's checksums; its SHA-512 is pinned here.
+data class Partner(val property: String, val url: String, val algorithm: String, val checksum: String)
+
+val partners = listOf(
+    Partner("essentials", "https://cdn.modrinth.com/data/hXiIvTyT/versions/nY6VN1XH/EssentialsX-2.22.0.jar", "SHA-512",
+        "472ecf71924801723643ca6e1f9931297de5aa0874a544f8a719e2e2f7c81af81ef7bcbd38b6e43f0260a9dae6abe42c97907e70e2430e326ff8cff12ebd61cf"),
+    Partner("libsdisguises", "https://github.com/libraryaddict/LibsDisguises/releases/download/v26.10.24/LibsDisguises-26.10.24-Github.jar",
+        "SHA-256", "5504f991a7d9ab4d57d22ec5a59bb9500b6fb9942ef47ddc844c3f3afe8d0e63"),
+    Partner("openinv", "https://cdn.modrinth.com/data/1UlvXbzL/versions/DtpGKTg8/OpenInv.jar", "SHA-512",
+        "cf0afc1c7459eeaa7135a6781122496a48ed76b7c93acc137b50956563e500f3d9744c9ad94fdd878522f574e8ba380238019748c033fa880b02b1ec2831c0ba"),
+    Partner("discordsrv", "https://cdn.modrinth.com/data/UmLGoGij/versions/ATlquwiT/DiscordSRV-Build-1.30.5.jar", "SHA-512",
+        "ef31c7dd8962c7f907bc37b6d762c0ebd1b52f20ff72bb2dd35edb0e354010c03d3eb4cafa8f7acec42aa5e91988814bd0c338a5bced06095c07a6b9b366505c"),
+    Partner("luckperms", "https://cdn.modrinth.com/data/Vebnzrzj/versions/b0mk8uS6/LuckPerms-Bukkit-5.5.71.jar", "SHA-512",
+        "188a91f0a543d23bfda32385fca6db63d61e49c8a422bd452a260bd9cbc6a7d7fe45071199e9fca8f3ce43c2b41ee84fd315bd15464577028ff3951a7d4fab27"),
+    Partner("vault", "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar", "SHA-512",
+        "aa02af3c9770249bda77b91058ce97240d4fd4cba3f07918534127acace297feb05445122b499c2623123dfde49670e9a763221e0f41ef03f51e6880ea8f6647"),
+)
+
+val partnerDownloads = partners.map { partner ->
+    partner to tasks.register<DownloadFile>("download" + partner.property.replaceFirstChar { it.uppercase() }) {
+        url.set(partner.url)
+        algorithm.set(partner.algorithm)
+        checksum.set(partner.checksum)
+        destination.set(layout.buildDirectory.file("downloads/${partner.property}.jar"))
+    }
+}
+
 // Paper's launcher unpacks its libraries and the patched server jar. Done once here into a shared
 // folder, so parallel test workers neither unpack at the same time nor keep a copy each.
 val paperRepo = layout.buildDirectory.dir("live-server/paper-repo")
@@ -101,6 +129,10 @@ val liveTest by tasks.registering(Test::class) {
         vanishJar.get().asFile.absolutePath,
         companionJar.get().asFile.absolutePath,
     ).joinToString(File.pathSeparator))
+    partnerDownloads.forEach { (partner, download) ->
+        dependsOn(download)
+        systemProperty("vanish.live.${partner.property}", download.get().destination.get().asFile.absolutePath)
+    }
     systemProperty("vanish.live.placeholderapi", downloadPlaceholderApi.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)
