@@ -11,5 +11,6 @@ public final class CompanionPlugin extends JavaPlugin {
     public void onEnable() {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
                 event -> event.registrar().register("vtest", "Vanish live-test helpers", new LeakCommand(this)));
+        SuggestionCommands.register(this);
     }
 }

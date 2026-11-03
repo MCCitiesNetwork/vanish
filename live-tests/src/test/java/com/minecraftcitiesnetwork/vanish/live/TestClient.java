@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -96,7 +97,7 @@ final class TestClient implements AutoCloseable {
     private final AtomicReference<Vector3d> position = new AtomicReference<>();
     private final AtomicInteger sequence = new AtomicInteger();
     private final AtomicBoolean loaded = new AtomicBoolean();
-    private final Map<Integer, CompletableFuture<List<String>>> pendingSuggestions = new ConcurrentHashMap<>();
+    private final Map<Integer, CompletableFuture<ClientboundCommandSuggestionsPacket>> pendingSuggestions = new ConcurrentHashMap<>();
 
     private TestClient(@NotNull String name, int port) {
         this.name = name;
@@ -182,9 +183,9 @@ final class TestClient implements AutoCloseable {
             case ClientboundLevelParticlesPacket _ -> this.particles.incrementAndGet();
             case ClientboundCommandSuggestionsPacket answer -> {
                 this.anySuggestion.addAll(Arrays.asList(answer.getMatches()));
-                CompletableFuture<List<String>> pending = this.pendingSuggestions.remove(answer.getTransactionId());
+                CompletableFuture<ClientboundCommandSuggestionsPacket> pending = this.pendingSuggestions.remove(answer.getTransactionId());
                 if (pending != null) {
-                    pending.complete(Arrays.asList(answer.getMatches()));
+                    pending.complete(answer);
                 }
             }
             default -> {
@@ -324,15 +325,29 @@ final class TestClient implements AutoCloseable {
 
     /** Asks the server for suggestions, as a client does when the player presses Tab. */
     @NotNull List<String> suggestions(@NotNull String text) {
+        ClientboundCommandSuggestionsPacket answer = askForSuggestions(text);
+        return answer == null ? List.of() : Arrays.asList(answer.getMatches());
+    }
+
+    /** The plain text of each suggestion's tooltip; a suggestion without one is left out. */
+    @NotNull List<String> suggestionTooltips(@NotNull String text) {
+        ClientboundCommandSuggestionsPacket answer = askForSuggestions(text);
+        if (answer == null) {
+            return List.of();
+        }
+        return Arrays.stream(answer.getTooltips()).filter(Objects::nonNull).map(PlainText::of).toList();
+    }
+
+    private @Nullable ClientboundCommandSuggestionsPacket askForSuggestions(@NotNull String text) {
         int transaction = this.nextTransaction.getAndIncrement();
-        CompletableFuture<List<String>> answer = new CompletableFuture<>();
+        CompletableFuture<ClientboundCommandSuggestionsPacket> answer = new CompletableFuture<>();
         this.pendingSuggestions.put(transaction, answer);
         this.session.send(new ServerboundCommandSuggestionPacket(transaction, text));
         try {
             return answer.get(Await.TIMEOUT.toSeconds(), TimeUnit.SECONDS);
         } catch (TimeoutException ex) {
             // Paper sends nothing when no suggestion is left, so silence means none.
-            return List.of();
+            return null;
         } catch (InterruptedException | ExecutionException ex) {
             throw new IllegalStateException(ex);
         }

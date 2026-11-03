@@ -93,7 +93,7 @@ val liveTest by tasks.registering(Test::class) {
     useJUnitPlatform()
     // MCProtocolLib's Netty loads a native library.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    dependsOn(downloadPaper, preparePaper, downloadPacketEvents, downloadPlaceholderApi, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
+    dependsOn(downloadPaper, preparePaper, downloadPacketEvents, downloadPlaceholderApi, ":platform:paper-plugin:shadowJar", ":platform:test-companion:shadowJar")
     systemProperty("vanish.live.paperRepo", paperRepo.get().asFile.absolutePath)
     systemProperty("vanish.live.paperJar", downloadPaper.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.plugins", listOf(
