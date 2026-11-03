@@ -15,6 +15,7 @@ common:
   # <time> in milliseconds
   reload-success: '<prefix> <green>Reloaded in <white><time></white> ms.'
   reload-failed: '<prefix> <red>The reload failed, so the previous settings are still in use. <gray>See the server log.'
+  internal-error: '<prefix> <red>Something went wrong running that command. <gray>Tell an administrator.'
 
 vanish:
   vanished: '<prefix> <green>You are now vanished.'

@@ -13,6 +13,7 @@ public final class MessageKeys {
     public static final String COMMON_STORAGE_ERROR = "common.storage-error";
     public static final String COMMON_RELOAD_SUCCESS = "common.reload-success";
     public static final String COMMON_RELOAD_FAILED = "common.reload-failed";
+    public static final String COMMON_INTERNAL_ERROR = "common.internal-error";
 
     public static final String VANISH_VANISHED = "vanish.vanished";
     public static final String VANISH_ON_BY_OTHER = "vanish.on-by-other";
