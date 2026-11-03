@@ -1,0 +1,110 @@
+# Vanish settings. A reference copy of this file's defaults is written to defaults/settings.yml on
+# every start. Run /vanish reload after editing.
+
+state:
+  # Vanish players with vanish.joinvanished when they join.
+  auto-vanish-on-join: false
+  # Make a player visible on login, quit or world change if they have lost permission to vanish.
+  check-permission-on-login: true
+  check-permission-on-quit: false
+  check-permission-on-world-change: false
+  # Make every vanished player visible when they quit or change world.
+  reappear-on-quit: false
+  reappear-on-world-change: false
+
+layers:
+  # Use vanish.use.levelN and vanish.see.levelN: a viewer sees a vanished player whose use level
+  # is at or below their see level.
+  enabled: false
+  # With layers off: whether vanish.see lets staff see vanished players at all.
+  see-permission-enabled: true
+  max-level: 100
+  # /vanish setlevel <N> also needs vanish.command.setlevel.N.
+  strict-setlevel-permissions: false
+  # Commands, suggestions and /vanish list leave out vanished players the sender cannot see.
+  hide-invisible-in-commands: false
+
+invisibility:
+  # Put vanished players in a no-push team. Turn off if it clashes with another scoreboard plugin.
+  disable-push: true
+  set-sleeping-ignored: true
+  hide-advancements: true
+  disable-damage: true
+  # After reappearing, ignore environmental damage for this many seconds. 0 turns it off.
+  post-reappear-damage-grace-seconds: 0
+  disable-hunger: true
+  disable-mob-target: true
+  # Let other players place blocks where a vanished player stands.
+  allow-placing-on-vanished: true
+  disable-pressure-plates: true
+  prevent-sculk-activation: true
+  # Whether a player with no saved setting picks up items while vanished.
+  default-item-pickups: false
+  open-chests-silently: true
+  night-vision: true
+  # Double-tap sneak to switch between spectator and your previous game mode.
+  switch-gamemode: true
+  # Staff who can see a vanished player see them as a spectator in the tab list.
+  mark-as-spectators: false
+  # off, deny, or a suffix such as "/" that a vanished player must end chat messages with.
+  require-chat-suffix: "off"
+  # Run as console, or as the player with a [P] prefix. <player> is the player's name.
+  vanish-commands: []
+  reappear-commands: []
+  # A command template and the reply sent when its target is a vanished player the sender cannot
+  # see, for example:  "/msg <vanished>": "<red>No player called <vanished> is online."
+  custom-command-messages: {}
+
+gameplay:
+  fly:
+    # Allow flight on vanish, for players with vanish.fly.
+    enable: true
+    # Take flight away on reappear, unless the player has vanish.keepfly.
+    disable-on-reappear: true
+  gamemode:
+    # Game mode changes below apply only to players with vanish.gamemode.
+    require-permission: false
+    reapply-on-join: false
+    reapply-on-world-change: false
+    always-apply-on-join-vanished: false
+    # KEEP, SURVIVAL, CREATIVE, ADVENTURE or SPECTATOR, with optional per-world overrides.
+    on-vanish: { default: KEEP, worlds: {} }
+    on-reappear: { default: KEEP, worlds: {} }
+
+messages:
+  display-action-bar: true
+  remind-vanished-on-join: true
+  hide-real-join-quit: true
+  announce-real-join-quit-to-staff: true
+  reappear-on-quit-hide-message: false
+  broadcast:
+    fake-quit-on-vanish: true
+    fake-join-on-reappear: true
+    # everyone, players-only or staff-only
+    audience: everyone
+    staff-separate-message: false
+
+restrictions:
+  prevent-hitting-entities: false
+  prevent-dropping-items: false
+  prevent-block-breaking: false
+  prevent-block-placing: false
+  prevent-interact: false
+  prevent-own-inventory: false
+  prevent-other-inventory: false
+  prevent-creative-grab: false
+  prevent-spectator-teleport: false
+  commands:
+    # Command names blocked while vanished, or the only ones allowed with use-as-whitelist.
+    list: []
+    use-as-whitelist: false
+
+server-list:
+  adjust-online-count: true
+  adjust-player-sample: true
+
+compatibility:
+  # Regexes for typed commands whose suggestions are never filtered.
+  tab-complete-whitelist: []
+
+debug: false
