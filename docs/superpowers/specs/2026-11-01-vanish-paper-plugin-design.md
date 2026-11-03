@@ -71,7 +71,7 @@ vanish/
     test-companion/          Test-only plugin, never shipped
 ```
 
-Dependencies run from `platform:paper-plugin` to `core` to `api`.
+`platform:paper-plugin` depends on `core` and `api`. `core` does not depend on `api`, because `api` exposes Paper to anything that depends on it.
 
 - **`api` depends on Paper:** this is the permitted exception, because its events extend Bukkit `Event` and it registers through Bukkit's `ServicesManager`. It uses `compileOnlyApi` plus `testRuntimeOnly`.
 - **`core` has no Paper dependency,** so the build rejects a Bukkit import there and its rules test without a server.
@@ -282,7 +282,7 @@ All are declared in `paper-plugin.yml` with a description and default `op`.
 4. Set the `vanished` metadata.
 5. Add the hidden pairs to `VisibilityRegistry`, **then** call `hidePlayer(plugin, player)` for each viewer who cannot see them.
 6. If `fly.enable` is on and the player has `vanish.fly`, allow flight.
-7. Start the action bar, then send `vanish.on` or `vanish.on-by-other`, plus `vanish.applied-silent` if silent.
+7. Start the action bar, then send `vanish.vanished` or `vanish.on-by-other`, plus `vanish.applied-silent` if silent.
 8. Disable collision through `Player#setCollidable(false)`, and add the player to the no-push team if `disable-push` is on.
 9. Apply the gamemode, using the per-world value or the default. `KEEP` skips this.
 10. Set sleeping-ignored if configured, and clear mob targets on the player.
@@ -300,7 +300,7 @@ If the write fails, the player is shown again on the main thread and receives `c
 4. Remove the hidden pairs from `VisibilityRegistry`, **then** call `showPlayer(plugin, player)`.
 5. Stop the action bar, restore collision and team, and clear sleeping-ignored.
 6. Update memory and queue the database write.
-7. Send `vanish.off` or `vanish.off-by-other`.
+7. Send `vanish.visible` or `vanish.off-by-other`.
 8. Apply the gamemode, using the per-world value or the default. `KEEP` skips this.
 9. Handle flight. If `fly.disable-on-reappear` is on and the player lacks `vanish.keepfly`, disable flight unless they are in creative or spectator. With `vanish.keepfly`, flight and flying state are kept in survival and adventure.
 10. Fire `PostPlayerShowEvent`.
@@ -568,14 +568,16 @@ Vault and PlaceholderAPI values may hold legacy colour codes, so adapters conver
 | Group | Keys |
 |---|---|
 | `common` | `invalid-usage`, `no-permission`, `players-only`, `player-not-found`, `storage-error`, `reload-success`, `reload-failed` |
-| `vanish` | `on`, `on-by-other`, `off`, `off-by-other`, `already-vanished`, `not-vanished`, `already-invisible`, `already-visible`, `cannot-toggle`, `applied-silent`, `reminder`, `action-bar`, `switched-gamemode` |
+| `vanish` | `vanished`, `on-by-other`, `visible`, `off-by-other`, `other-on`, `other-off`, `already-vanished`, `not-vanished`, `already-invisible`, `already-visible`, `cannot-toggle`, `applied-silent`, `reminder`, `action-bar`, `switched-gamemode` |
 | `broadcast` | `vanish`, `reappear`, `vanish-staff`, `reappear-staff`, `silent-join-staff`, `silent-quit-staff` |
 | `level` | `layers-disabled`, `invalid`, `denied`, `changed` |
-| `pickups` | `on`, `off` |
+| `pickups` | `enabled`, `disabled` |
 | `restriction` | The keys in section 7 |
 | `list` | `header`, `empty`, `row-online`, `row-offline`, `row-plain`, `hover-online-here`, `hover-online-elsewhere`, `hover-last-played`, `hover-click` |
 | `help` | `header`, `version`, `row`, `permission-row`, plus a short and long description per command |
 | `integration` | `discord-fake-quit`, `discord-fake-join`, `disguise-denied-vanished`, `vanish-denied-disguised`, `placeholder-yes`, `placeholder-no`, `placeholder-prefix`, `placeholder-suffix` |
+
+No key is named `on`, `off`, `yes` or `no`, because YAML reads those as booleans. An empty value counts as a missing message, so a message meant to show nothing is written as `<reset>`.
 
 ## 10. Developer API
 

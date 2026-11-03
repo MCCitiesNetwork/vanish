@@ -35,6 +35,10 @@ Three small decisions made while planning. They are noted here so the spec can b
 - **Two extra message keys, `vanish.other-on` and `vanish.other-off`,** confirm to the sender that another player was vanished or revealed. The spec's keys only covered the target. There is also `list.row-plain-offline`, because the playbook needs one key per case.
 - **The database executor uses `shutdown()`, not `shutdownNow()`, before `awaitTermination`.** Queued writes hold vanish state, and dropping them would reveal players on the next start.
 
+## Changes made while building
+
+- **Task 9:** `MessageKeysTest` found that YAML reads the keys `on` and `off` as booleans. `vanish.on`, `vanish.off`, `pickups.on` and `pickups.off` became `vanish.vanished`, `vanish.visible`, `pickups.enabled` and `pickups.disabled`. `MessageContainer` also drops empty values, so `integration.placeholder-suffix` defaults to `<reset>`. The code blocks below show the original names; the repository holds the final ones.
+
 ## Versions
 
 | Library | Version | Note |

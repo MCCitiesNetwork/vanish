@@ -1,0 +1,150 @@
+# <green> happened  <red> did not  <yellow> a state  <gold> the subject
+# <white> a live value or a command  <gray> a hint  <dark_gray> structure only
+# Broadcasts imitate vanilla join and leave lines, so they use vanilla's <yellow>.
+# <prefix> is on lines that stand alone, not on rows inside a listing or on the action bar.
+# Never name a key on, off, yes or no: YAML reads those as true or false.
+prefix: '<dark_gray>[<gradient:#9B5DE5:#00BBF9>Vanish</gradient><dark_gray>]<reset>'
+
+common:
+  invalid-usage: '<prefix> <red>That command was not understood. <gray>Try <white>/vanish help</white>.'
+  no-permission: '<prefix> <red>You do not have permission to do that.'
+  players-only: '<prefix> <red>Only players can use this command.'
+  # <player>
+  player-not-found: '<prefix> <red>No player called <gold><player></gold> was found.'
+  storage-error: '<prefix> <red>Vanish could not read or save its data. <gray>Tell an administrator.'
+  # <time> in milliseconds
+  reload-success: '<prefix> <green>Reloaded in <white><time></white> ms.'
+  reload-failed: '<prefix> <red>The reload failed, so the previous settings are still in use. <gray>See the server log.'
+
+vanish:
+  vanished: '<prefix> <green>You are now vanished.'
+  # <actor> the player who vanished you
+  on-by-other: '<prefix> <gold><actor></gold> <green>vanished you.'
+  visible: '<prefix> <green>You are visible again.'
+  # <actor>
+  off-by-other: '<prefix> <gold><actor></gold> <green>made you visible.'
+  # <player>
+  other-on: '<prefix> <gold><player></gold> <green>is now vanished.'
+  # <player>
+  other-off: '<prefix> <gold><player></gold> <green>is visible again.'
+  already-vanished: '<prefix> <red>You are already vanished.'
+  not-vanished: '<prefix> <red>You are not vanished.'
+  # <player>
+  already-invisible: '<prefix> <gold><player></gold> <red>is already vanished.'
+  # <player>
+  already-visible: '<prefix> <gold><player></gold> <red>is not vanished.'
+  # <player>
+  cannot-toggle: '<prefix> <red>You cannot change whether <gold><player></gold> is vanished.'
+  applied-silent: '<prefix> <gray>Silent: nobody else was told.'
+  reminder: '<prefix> <yellow>You are still vanished.'
+  action-bar: '<yellow>You are vanished'
+  # <mode>
+  switched-gamemode: '<prefix> <gray>Switched to <white><mode></white>. Double-tap sneak to switch back.'
+
+broadcast:
+  # <player>
+  vanish: '<yellow><player> left the game'
+  # <player>
+  reappear: '<yellow><player> joined the game'
+  # <player>
+  vanish-staff: '<gray><gold><player></gold> vanished.'
+  # <player>
+  reappear-staff: '<gray><gold><player></gold> reappeared.'
+  # <player>
+  silent-join-staff: '<gray><gold><player></gold> joined vanished.'
+  # <player>
+  silent-quit-staff: '<gray><gold><player></gold> left while vanished.'
+
+level:
+  layers-disabled: '<prefix> <red>Vanish levels are turned off on this server.'
+  # <max>
+  invalid: '<prefix> <red>Choose a level from <white>1</white> to <white><max></white>.'
+  # <level>
+  denied: '<prefix> <red>You cannot use vanish level <white><level></white>.'
+  # <level>
+  changed: '<prefix> <green>Your vanish level is now <white><level></white>.'
+
+pickups:
+  enabled: '<prefix> <green>You now pick up items while vanished.'
+  disabled: '<prefix> <yellow>You no longer pick up items while vanished.'
+
+restriction:
+  entity-hit-denied: '<prefix> <red>You cannot hit entities while vanished.'
+  block-break-denied: '<prefix> <red>You cannot break blocks while vanished.'
+  block-place-denied: '<prefix> <red>You cannot place blocks while vanished.'
+  block-interact-denied: '<prefix> <red>You cannot use blocks while vanished.'
+  inventory-modify-denied: '<prefix> <red>You cannot change inventories while vanished.'
+  creative-item-denied: '<prefix> <red>You cannot take creative items while vanished.'
+  spectator-teleport-denied: '<prefix> <red>You cannot teleport through the spectator menu while vanished.'
+  command-access-denied: '<prefix> <red>You cannot use that command while vanished.'
+  chat-denied: '<prefix> <red>You cannot chat while vanished.'
+  # <suffix>
+  chat-suffix-warning: '<prefix> <yellow>You are vanished, so your message was not sent. <gray>End it with <white><suffix></white> to send it.'
+  chat-suffix-resend: '<gray>[Click to send it anyway]'
+
+list:
+  # <count>
+  header: '<prefix> <yellow>Vanished players (<white><count></white>):'
+  empty: '<prefix> <gray>Nobody is vanished.'
+  # <player>
+  row-online: '<dark_gray>- <white><player>'
+  # <player>
+  row-offline: '<dark_gray>- <gray><player>'
+  # <player>
+  row-plain: '- <player>'
+  # <player>
+  row-plain-offline: '- <player> [offline]'
+  hover-online-here: '<green>Online on this server'
+  hover-online-elsewhere: '<gray>Not online on this server'
+  # <time>
+  hover-last-played: '<gray>Last played <white><time></white> ago'
+  hover-click: '<gray>Click to make them visible'
+
+help:
+  header: '<prefix> <yellow>Vanish commands:'
+  # <version>
+  version: '<gray>Version <white><version>'
+  # <usage> <description>
+  row: '<white><usage></white> <dark_gray>- <gray><description>'
+  # <description> <permission> <console>
+  hover: '<gray><description><newline><dark_gray>Permission: <white><permission><newline><dark_gray>Console: <white><console>'
+  console-yes: 'yes'
+  console-no: 'no'
+  permissions-header: '<yellow>Permissions:'
+  # <permission> <description>
+  permission-row: '<dark_gray>- <white><permission></white> <gray><description>'
+  command:
+    toggle:
+      short: 'Vanish or reappear'
+      long: 'Toggles your own vanish. Add on or off to choose, and --silent to tell nobody.'
+    toggle-others:
+      short: 'Vanish or reveal another player'
+      long: 'Changes another player''s vanish state. Works for offline players too.'
+    list:
+      short: 'List vanished players'
+      long: 'Lists every vanished player, online or offline. Click a name to make them visible.'
+    help:
+      short: 'Show this help'
+      long: 'Shows the commands and permissions you can use.'
+    reload:
+      short: 'Reload settings and messages'
+      long: 'Reloads settings.yml and messages.yml. A broken file leaves the old one in use.'
+    pickups:
+      short: 'Toggle item pickups'
+      long: 'Chooses whether you pick up items while vanished.'
+    setlevel:
+      short: 'Change your vanish level'
+      long: 'Sets your vanish level until you rejoin. Only staff with a see level this high or higher can see you.'
+
+integration:
+  # <player>
+  discord-fake-quit: '<player> left the server'
+  # <player>
+  discord-fake-join: '<player> joined the server'
+  disguise-denied-vanished: '<prefix> <red>Reappear before disguising.'
+  vanish-denied-disguised: '<prefix> <red>Undisguise before vanishing.'
+  placeholder-yes: 'Yes'
+  placeholder-no: 'No'
+  placeholder-prefix: '<gray>[V] '
+  # An empty value counts as a missing message, so <reset> stands for "no suffix".
+  placeholder-suffix: '<reset>'
