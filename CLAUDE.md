@@ -10,7 +10,7 @@ Follows `paper-plugin-playbook`.
 - `./gradlew build`: everything, Checkstyle included
 - `./gradlew test`: every module's tests
 - `./gradlew :platform:paper-plugin:runServer`: Paper 26.3 test server with PacketEvents
-- `./gradlew :live-tests:liveTest`: live tests against a real Paper 26.3 server with real 26.3 clients (MCProtocolLib). Never part of `build`; about a minute
+- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified
 
 Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 
@@ -22,7 +22,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `core` | Rules with no Paper dependency |
 | `platform:paper-plugin` | The plugin. Jar: `vanish-paper-<version>.jar` |
 | `platform:test-companion` | Test-only plugin with `/vtest`, which sends crafted packets around Paper for the packet live tests. Never shipped |
-| `platform:adapters:*` | One module jar per partner plugin (`placeholderapi-adapter`, `vault-adapter`, `namebook-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
+| `platform:adapters:*` | One module jar per partner plugin (`essentials`, `libsdisguises`, `discordsrv`, `openinv`, `placeholderapi`, `vault`, `namebook`, each `-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
 | `live-tests` | `LiveServer` (a real Paper server), `TestClient` (a real 26.3 client), and the live tests |
 
 ## Layout in platform:paper-plugin
@@ -40,6 +40,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `reload` | `ReloadService`: loads every file off the main thread, then swaps |
 | `feature` | Protections, restrictions, chat suffix, command list and custom replies, broadcasts, action bar, state-change commands, server list, suggestion filter |
 | `packet` | `PacketGate` (the one PacketEvents listener), the seven filters, `PositionListener` feeding `PlayerPositions` |
+| `module` | `PartnerHook`: how every adapter hooks into its partner plugin and unhooks when the partner is disabled |
 | `spy` | Silent chests (`SilentChestListener`, also the `SilentChestController` host interface for the OpenInv module), double-shift switching, night vision |
 
 ## Layout in core
@@ -82,4 +83,8 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - An adapter's entry class, and its fields, name no partner-plugin type: the binding class does, and returns a `Runnable` that undoes everything. A field typed as a partner class can make the JVM load it with the entry class.
 - Modules start last in `onEnable` and stop first in `onDisable`. The host interfaces they use are `messageTags()`, `playerNames()` and `silentChests()`.
 - PlaceholderAPI asks for placeholders from any thread, so `%vanish_*%` reads only thread-safe state, and works out only what the asked placeholder needs.
+- An adapter module hooks through `PartnerHook.attach`, never `isPluginEnabled` alone: partners get disabled at runtime (DiscordSRV does when it has no bot token), and calling a disabled plugin throws `NoClassDefFoundError`.
+- An adapter module must not name a class that names Cloud, such as `VanishCommands`: the compiler then needs Cloud, which only the plugin compiles against.
+- Live-test servers run in `live-tests/build/live-server/slot-N`, claimed with a file lock and reused across runs; Paper unpacks once into `paper-repo`, and plugin jars are linked, not copied. More than three servers at once left a 16 GB machine swapping.
+- A partner test must fail without the adapter, not just pass with it: Essentials' `/list` already hides players Bukkit hides, so the Essentials test uses its AFK announcement, which checks only Essentials' own hidden flag.
 - Live tests install every adapter module. `LiveServer.Setup` replaces lines in `settings.yml` and `messages.yml` and installs extra plugins, such as the downloaded PlaceholderAPI.

@@ -163,7 +163,8 @@ Each integration ships as a separate jar in `plugins/Vanish/modules/`, loaded by
 **Every adapter:**
 
 - Has an entry class `XModule extends SimplePluginModule<VanishPlugin>`, with no reference to the other plugin's types, in its code or its fields.
-- Keeps those types in one binding class, guarded by `isPluginEnabled` and `catch (LinkageError)`. The binding returns a `Runnable` that undoes everything it registered.
+- Keeps those types in one binding class. The binding returns a `Runnable` that undoes everything it registered.
+- Hooks through the host's `PartnerHook`: only into an enabled partner, with `LinkageError` caught, and unhooked again when the partner is disabled at runtime. DiscordSRV, for one, disables itself when it has no bot token, and a disabled plugin's classes may be gone.
 - Does its fallible work first and registers last in `initialize`. `shutdown` undoes every registration.
 - Has `reloadable: false`, because no adapter has its own config.
 - Applies `paper-adapter` and ships its shadow jar, so references match the host's relocation.
@@ -181,7 +182,7 @@ reloadable: false
 
 | Module | Behaviour |
 |---|---|
-| `essentials-adapter` | Sets Essentials' hidden flag on vanish and join, and every 5 seconds, so `/list`, `/who` and `/near` leave the player out. Clears it on reappear. Turns off Essentials' own vanish. If an AFK player vanishes, they are un-hidden for one tick to avoid a conflict. `essentials.vanish.interact` lets staff still see them |
+| `essentials-adapter` | Sets Essentials' hidden flag on vanish and join, and every 5 seconds, so `/list`, `/who` and `/near` leave the player out. Clears it on reappear. Turns off Essentials' own vanish. Running `/vanish` takes an AFK player out of AFK, which Essentials announces unless the player is hidden, so an AFK player about to vanish is hidden one tick early, and un-hidden if no vanish followed. `essentials.vanish.interact` lets staff still see them |
 | `libsdisguises-adapter` | Cancels `DisguiseEvent` while vanished (`integration.disguise-denied-vanished`), and cancels `PlayerHideEvent` while disguised (`integration.vanish-denied-disguised`) |
 | `discordsrv-adapter` | After a non-silent vanish or reappear, sends leave or join messages (`integration.discord-fake-quit`, `integration.discord-fake-join`) if broadcasts are on |
 | `openinv-adapter` | Turns on OpenInv silent-container status for players with `vanish.silentchest`, on vanish and on join while vanished. Restores it on reappear and quit, unless it was already on. Turns off the core silent chest feature through `SilentChestController` |
@@ -678,11 +679,11 @@ JUnit 5 with fakes and seams, under `src/test/java`. MockBukkit is not used.
 
 ### Live-server tests
 
-JUnit tests in the `live-tests` module, run with `./gradlew :live-tests:liveTest` and never wired into `build`. Each test class starts a real Paper 26.3 server (build 238, checksum-verified) with PacketEvents and the built Vanish jar, then connects MCProtocolLib clients that speak protocol 777 natively. A client records every tab entry and player entity the server sends it, so a test can prove a packet never arrived, not only that something is invisible.
+JUnit tests in the `live-tests` module, run with `./gradlew :live-tests:liveTest` and never wired into `build`. Three test classes run at once, each on its own server in a reused slot folder. Each test class starts a real Paper 26.3 server (build 238, checksum-verified) with PacketEvents and the built Vanish jar, then connects MCProtocolLib clients that speak protocol 777 natively. A client records every tab entry and player entity the server sends it, so a test can prove a packet never arrived, not only that something is invisible.
 
 **Why not plugwright:** its mineflayer bots cannot join 26.3. mineflayer's protocol data stops at 26.1, and through ViaVersion 5.12.2 the bots were kicked for invalid movement packets. MCProtocolLib has supported 26.3 since 2026-10-14. Revisit plugwright when mineflayer supports the server's version.
 
-`platform:test-companion` is a test-only plugin, never shipped, that provides the Cloud test command T1 needs.
+`platform:test-companion` is a test-only plugin, never shipped, that provides the Cloud test commands T1 needs: one through Cloud's Brigadier manager, one through its legacy manager with asynchronous completions, and a plain Bukkit command. Partner plugins for M1 (EssentialsX, LibsDisguises, OpenInv, DiscordSRV, LuckPerms, Vault 1.7.3) are downloaded and checked against their published checksums.
 
 | ID | Check |
 |---|---|
@@ -693,10 +694,10 @@ JUnit tests in the `live-tests` module, run with `./gradlew :live-tests:liveTest
 | L1 | Each section 8 filter blocks its channel |
 | L2 | Silent chest gives no lid animation or sound for a nearby player |
 | L3 | With spectator marking on, staff see a spectator in tab and the player still renders properly |
-| T1 | A viewer without `vanish.see` gets no hidden name in suggestions, both as an op and as a non-op. Covers the test command in Cloud's Brigadier and async modes, with `PlayerParser`, `OfflinePlayerParser`, a selector argument, a custom provider using `getOnlinePlayers()`, a name inside longer text (`team:<name>`) and a tooltip holding a hidden name. Also covers a Bukkit command, a vanilla command such as `/msg`, and a native `entity` argument completed by the client |
+| T1 | A viewer without `vanish.see` gets no hidden name in suggestions, both as an op and as a non-op. Covers the test command in Cloud's Brigadier and async modes, with `PlayerParser`, `OfflinePlayerParser`, a selector argument, a custom provider using `getOnlinePlayers()`, a name inside longer text (`team:<name>`) and a tooltip holding a hidden name. Also covers a Bukkit command and a vanilla command such as `/msg`. A native `entity` argument is completed by the client from its own player list, which the L1 tab-list check covers |
 | R1 | A reload with bad YAML keeps the previous settings. A good reload keeps vanished players hidden |
 | S1 | After shutdown and restart, vanished players stay vanished |
-| M1 | Each adapter works with its plugin installed, and the core runs normally with no module jars. With `namebook-adapter`, an offline vanished player who has left the server's player cache is still targeted by name and listed by name |
+| M1 | Each adapter works with its plugin installed, and the core runs normally with no module jars. With `namebook-adapter`, an offline vanished player who has left the server's player cache is still targeted by name and listed by name. Namebook has no public build, so that case is unit-tested only |
 
 Anything these cannot reach is verified by hand with `runServer` and reported as manually verified.
 
