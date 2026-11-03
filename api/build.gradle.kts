@@ -7,5 +7,7 @@ plugins {
 // the one module allowed a Paper dependency. Consumers compile against it with Paper present.
 dependencies {
     compileOnlyApi(libs.paper.api)
+    // testCompileOnly does not inherit compileOnly, and the event tests name Bukkit types.
+    testCompileOnly(libs.paper.api)
     testRuntimeOnly(libs.paper.api)
 }
