@@ -1,3 +1,6 @@
+rootProject.name = "buildSrc"
+
+
 // buildSrc reads the root catalog, so the Shadow version below still lives there.
 dependencyResolutionManagement {
     versionCatalogs {
