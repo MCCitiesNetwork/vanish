@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.vanish.core.compat.PacketEventsVersion;
 import com.minecraftcitiesnetwork.vanish.core.join.PendingJoins;
 import com.minecraftcitiesnetwork.vanish.core.packet.PlayerPositions;
 import com.minecraftcitiesnetwork.vanish.core.permission.AccessResolver;
+import com.minecraftcitiesnetwork.vanish.core.spy.SilentChestSessions;
 import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
@@ -67,6 +68,7 @@ public final class VanishPlugin extends JavaPlugin {
     private final VisibilityRegistry registry = new VisibilityRegistry();
     private final PendingJoins pendingJoins = new PendingJoins();
     private final PlayerPositions positions = new PlayerPositions();
+    private final SilentChestSessions silentChestSessions = new SilentChestSessions();
     private final VisibilityChecker checker = new VisibilityChecker(this.vanishedPlayers, this.sessions,
             () -> policyOf(this.settings.get().layers()));
 
@@ -226,6 +228,10 @@ public final class VanishPlugin extends JavaPlugin {
 
     public @NotNull VanishedPlayers vanishedPlayers() {
         return this.vanishedPlayers;
+    }
+
+    public @NotNull SilentChestSessions silentChestSessions() {
+        return this.silentChestSessions;
     }
 
     public @NotNull PlayerPositions positions() {

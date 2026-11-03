@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -19,14 +20,17 @@ import org.jetbrains.annotations.NotNull;
 public final class PacketGate implements PacketListener {
 
     private final VisibilityRegistry registry;
+    private final BooleanSupplier anyVanishedOnline;
     private final List<PacketFilter> filters;
     private final SuggestionPacketFilter suggestions;
     private final Logger logger;
     private final Map<Class<?>, Boolean> errorLogged = new ConcurrentHashMap<>();
 
-    public PacketGate(@NotNull VisibilityRegistry registry, @NotNull List<PacketFilter> filters,
+    public PacketGate(@NotNull VisibilityRegistry registry, @NotNull BooleanSupplier anyVanishedOnline,
+                      @NotNull List<PacketFilter> filters,
                       @NotNull SuggestionPacketFilter suggestions, @NotNull Logger logger) {
         this.registry = registry;
+        this.anyVanishedOnline = anyVanishedOnline;
         this.filters = List.copyOf(filters);
         this.suggestions = suggestions;
         this.logger = logger;
@@ -34,7 +38,8 @@ public final class PacketGate implements PacketListener {
 
     @Override
     public void onPacketSend(@NotNull PacketSendEvent event) {
-        if (this.registry.nobodyHidden()) {
+        // Marking matters even when nobody is hidden: every online player may be staff.
+        if (this.registry.nobodyHidden() && !this.anyVanishedOnline.getAsBoolean()) {
             return;
         }
         UUID viewer = event.getUser().getUUID();

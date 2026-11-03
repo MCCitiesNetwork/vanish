@@ -22,9 +22,11 @@ public final class Packets {
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             positionListener.record(player);
         }
-        PacketGate gate = new PacketGate(plugin.registry(), List.of(
+        plugin.getServer().getPluginManager().registerEvents(new MarkingListener(plugin, plugin.settings(), plugin.checker()), plugin);
+        PacketGate gate = new PacketGate(plugin.registry(), plugin.vanishedPlayers()::anyOnlineVanished, List.of(
                 new EntityPacketFilter(plugin.registry()),
                 new PlayerInfoFilter(plugin.registry()),
+                new SpectatorMarkFilter(plugin.vanishedPlayers(), plugin.checker(), plugin.silentChestSessions(), plugin.settings()),
                 suggestions,
                 new TeamPacketFilter(plugin.registry()),
                 new SoundFilter(plugin.registry(), plugin.positions()),
