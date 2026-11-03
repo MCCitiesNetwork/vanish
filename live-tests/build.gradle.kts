@@ -1,0 +1,82 @@
+import java.net.URI
+import java.security.MessageDigest
+
+plugins {
+    java
+    id("vanish-conventions")
+}
+
+repositories {
+    maven {
+        name = "opencollab"
+        url = uri("https://repo.opencollab.dev/main/")
+    }
+}
+
+dependencies {
+    testImplementation(libs.mcprotocollib)
+    // MCProtocolLib logs through SLF4J; without a provider SLF4J prints a warning on every run.
+    testRuntimeOnly(libs.slf4j.nop)
+}
+
+/** Downloads a file once and checks it against its published checksum. */
+abstract class DownloadFile : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val algorithm: Property<String>
+    @get:Input abstract val checksum: Property<String>
+    @get:OutputFile abstract val destination: RegularFileProperty
+
+    @TaskAction
+    fun download() {
+        val target = destination.get().asFile
+        target.parentFile.mkdirs()
+        URI(url.get()).toURL().openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+        val actual = MessageDigest.getInstance(algorithm.get()).digest(target.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        if (actual != checksum.get()) {
+            target.delete()
+            throw GradleException("Checksum mismatch for ${url.get()}: expected ${checksum.get()}, got $actual")
+        }
+    }
+}
+
+val downloadPaper by tasks.registering(DownloadFile::class) {
+    url.set(libs.versions.paper.server.url)
+    algorithm.set("SHA-256")
+    checksum.set(libs.versions.paper.server.sha256)
+    destination.set(layout.buildDirectory.file("downloads/paper.jar"))
+}
+
+val downloadPacketEvents by tasks.registering(DownloadFile::class) {
+    url.set(libs.versions.packetevents.plugin.url)
+    algorithm.set("SHA-512")
+    checksum.set(libs.versions.packetevents.plugin.sha512)
+    destination.set(layout.buildDirectory.file("downloads/packetevents.jar"))
+}
+
+val vanishJar = project(":platform:paper-plugin").layout.buildDirectory.file("libs/vanish-paper-${project.version}.jar")
+
+// Live tests start a real Paper server, so they never run as part of test, check or build.
+tasks.test {
+    enabled = false
+}
+
+val liveTest by tasks.registering(Test::class) {
+    description = "Runs the live-server tests against Paper 26.3 with real protocol-777 clients."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    dependsOn(downloadPaper, downloadPacketEvents, ":platform:paper-plugin:shadowJar")
+    systemProperty("vanish.live.paperJar", downloadPaper.get().destination.get().asFile.absolutePath)
+    systemProperty("vanish.live.plugins", listOf(
+        downloadPacketEvents.get().destination.get().asFile.absolutePath,
+        vanishJar.get().asFile.absolutePath,
+    ).joinToString(File.pathSeparator))
+    systemProperty("vanish.live.settings",
+        project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)
+    systemProperty("vanish.live.runDir", layout.buildDirectory.dir("live-server").get().asFile.absolutePath)
+    // One server per test class; classes run one after another.
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+}

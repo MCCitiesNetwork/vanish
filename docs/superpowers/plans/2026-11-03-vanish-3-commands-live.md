@@ -1389,6 +1389,9 @@ slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 - [ ] Write `live-tests/build.gradle.kts`:
 
 ```kotlin
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     java
     id("vanish-conventions")
@@ -1418,8 +1421,8 @@ abstract class DownloadFile : DefaultTask() {
     fun download() {
         val target = destination.get().asFile
         target.parentFile.mkdirs()
-        java.net.URI(url.get()).toURL().openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
-        val actual = java.security.MessageDigest.getInstance(algorithm.get()).digest(target.readBytes())
+        URI(url.get()).toURL().openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+        val actual = MessageDigest.getInstance(algorithm.get()).digest(target.readBytes())
             .joinToString("") { "%02x".format(it) }
         if (actual != checksum.get()) {
             target.delete()

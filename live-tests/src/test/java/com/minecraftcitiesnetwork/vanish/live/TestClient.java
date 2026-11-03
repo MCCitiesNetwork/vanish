@@ -1,0 +1,153 @@
+package com.minecraftcitiesnetwork.vanish.live;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import net.kyori.adventure.text.Component;
+import org.geysermc.mcprotocollib.network.ClientSession;
+import org.geysermc.mcprotocollib.network.Session;
+import org.geysermc.mcprotocollib.network.event.session.SessionAdapter;
+import org.geysermc.mcprotocollib.network.factory.ClientNetworkSessionFactory;
+import org.geysermc.mcprotocollib.network.packet.Packet;
+import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
+import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntry;
+import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntryAction;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoRemovePacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoUpdatePacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundAddEntityPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveEntitiesPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundPlayerPositionPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundAcceptTeleportationPacket;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+
+/**
+ * A real 26.3 client. It records what the server tells it about other players: the tab list, the player
+ * entities it was sent, and every player it was ever told about, so a test can prove something never arrived.
+ */
+final class TestClient implements AutoCloseable {
+
+    private final String name;
+    private final ClientSession session;
+    private final CountDownLatch inGame = new CountDownLatch(1);
+    private final Set<UUID> tab = ConcurrentHashMap.newKeySet();
+    private final Map<Integer, UUID> playerEntities = new ConcurrentHashMap<>();
+    private final Set<UUID> everTold = ConcurrentHashMap.newKeySet();
+    private final List<String> chat = new CopyOnWriteArrayList<>();
+
+    private TestClient(@NotNull String name, int port) {
+        this.name = name;
+        this.session = ClientNetworkSessionFactory.factory()
+                .setRemoteSocketAddress(new InetSocketAddress("127.0.0.1", port))
+                .setProtocol(new MinecraftProtocol(name))
+                .create();
+        this.session.addListener(new SessionAdapter() {
+            @Override
+            public void packetReceived(Session session, Packet packet) {
+                receive(packet);
+            }
+        });
+    }
+
+    static @NotNull TestClient connect(@NotNull String name, int port) {
+        TestClient client = new TestClient(name, port);
+        client.session.connect();
+        try {
+            Assertions.assertTrue(client.inGame.await(30, TimeUnit.SECONDS), name + " did not reach the game");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            Assertions.fail("Interrupted while " + name + " joined");
+        }
+        return client;
+    }
+
+    static @NotNull UUID offlineUuid(@NotNull String name) {
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void receive(@NotNull Packet packet) {
+        switch (packet) {
+            case ClientboundLoginPacket _ -> this.inGame.countDown();
+            case ClientboundPlayerPositionPacket position -> this.session.send(new ServerboundAcceptTeleportationPacket(
+                    position.getId(), position.getPosition().getX(), position.getPosition().getY(),
+                    position.getPosition().getZ(), position.getYRot(), position.getXRot()));
+            case ClientboundPlayerInfoUpdatePacket update when update.getActions().contains(PlayerListEntryAction.ADD_PLAYER) -> {
+                for (PlayerListEntry entry : update.getEntries()) {
+                    this.tab.add(entry.getProfileId());
+                    this.everTold.add(entry.getProfileId());
+                }
+            }
+            case ClientboundPlayerInfoRemovePacket remove -> this.tab.removeAll(remove.getProfileIds());
+            case ClientboundAddEntityPacket add when add.getType() == EntityType.PLAYER -> {
+                this.playerEntities.put(add.getEntityId(), add.getUuid());
+                this.everTold.add(add.getUuid());
+            }
+            case ClientboundRemoveEntitiesPacket remove -> {
+                for (int id : remove.getEntityIds()) {
+                    this.playerEntities.remove(id);
+                }
+            }
+            case ClientboundSystemChatPacket message -> this.chat.add(PlainText.of(message.getContent()));
+            default -> {
+                // Other packets are not tracked.
+            }
+        }
+    }
+
+    @NotNull String name() {
+        return this.name;
+    }
+
+    @NotNull UUID id() {
+        return offlineUuid(this.name);
+    }
+
+    boolean seesInTab(@NotNull TestClient other) {
+        return this.tab.contains(other.id());
+    }
+
+    boolean seesEntity(@NotNull TestClient other) {
+        return this.playerEntities.containsValue(other.id());
+    }
+
+    boolean sees(@NotNull TestClient other) {
+        return seesInTab(other) && seesEntity(other);
+    }
+
+    boolean seesNothingOf(@NotNull TestClient other) {
+        return !seesInTab(other) && !seesEntity(other);
+    }
+
+    /** Whether the server ever sent this client a tab entry or entity for the other player. */
+    boolean wasEverToldAbout(@NotNull UUID other) {
+        return this.everTold.contains(other);
+    }
+
+    void forget(@NotNull UUID other) {
+        this.everTold.remove(other);
+    }
+
+    boolean received(@NotNull String text) {
+        return this.chat.stream().anyMatch(line -> line.contains(text));
+    }
+
+    void command(@NotNull String command) {
+        this.session.send(new ServerboundChatCommandPacket(command));
+    }
+
+    @Override
+    public void close() {
+        this.session.disconnect(Component.text("Test finished"));
+    }
+}

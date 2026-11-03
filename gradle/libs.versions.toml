@@ -13,6 +13,12 @@ mybatis = "3.5.19"
 sqlite-jdbc = "3.46.1.0"
 packetevents-modrinth = "2.14.0+spigot"
 cloud = "2.0.1"
+mcprotocollib = "26.3-2"
+slf4j = "2.0.9"
+paper-server-url = "https://fill-data.papermc.io/v1/objects/989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6/paper-26.3-238.jar"
+paper-server-sha256 = "989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6"
+packetevents-plugin-url = "https://cdn.modrinth.com/data/HYKaKraK/versions/m78nFxYg/packetevents-spigot-2.14.0.jar"
+packetevents-plugin-sha512 = "18a942cb55f64783a63b28deea2cebbbe782e5d6a1089f6700430e183bfbce0a45398a640ed0dff4361b55190dcf47017f2ca7788f4a5c8c9efad1f549a63fe3"
 
 [libraries]
 shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
@@ -23,6 +29,8 @@ plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastruc
 mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloud" }
+mcprotocollib = { module = "org.geysermc.mcprotocollib:protocol", version.ref = "mcprotocollib" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
