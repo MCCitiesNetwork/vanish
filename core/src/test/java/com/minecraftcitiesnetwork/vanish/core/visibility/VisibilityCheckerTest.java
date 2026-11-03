@@ -67,4 +67,14 @@ class VisibilityCheckerTest {
         this.sessions.put(VIEWER, session(true, 1, 0));
         Assertions.assertTrue(this.checker.canSee(VIEWER, TARGET));
     }
+
+    @Test
+    void wouldSeeAppliesTheRuleEvenWhenTheTargetIsVisible() {
+        this.vanished.setVanished(TARGET, false);
+        this.sessions.put(VIEWER, session(false, 0, 0));
+        Assertions.assertFalse(this.checker.wouldSee(VIEWER, TARGET));
+        this.sessions.put(VIEWER, session(true, 1, 0));
+        Assertions.assertTrue(this.checker.wouldSee(VIEWER, TARGET));
+        Assertions.assertTrue(this.checker.wouldSee(TARGET, TARGET));
+    }
 }

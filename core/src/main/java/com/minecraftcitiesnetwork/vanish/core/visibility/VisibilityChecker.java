@@ -25,6 +25,17 @@ public final class VisibilityChecker {
         if (viewer.equals(target) || !this.vanished.isVanished(target)) {
             return true;
         }
+        return wouldSee(viewer, target);
+    }
+
+    /**
+     * Whether the viewer would see the target if the target were vanished. Used to tell staff apart from
+     * ordinary players when the target is visible, as at reappear.
+     */
+    public boolean wouldSee(@NotNull UUID viewer, @NotNull UUID target) {
+        if (viewer.equals(target)) {
+            return true;
+        }
         Session viewerSession = this.sessions.get(viewer);
         if (viewerSession == null) {
             // An offline or not-yet-joined viewer's permissions are unknown, so they see nothing hidden.
