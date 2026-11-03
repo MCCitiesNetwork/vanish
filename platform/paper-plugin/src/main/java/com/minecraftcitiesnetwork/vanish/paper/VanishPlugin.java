@@ -1,9 +1,12 @@
 package com.minecraftcitiesnetwork.vanish.paper;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import com.minecraftcitiesnetwork.vanish.api.VanishApi;
 import com.minecraftcitiesnetwork.vanish.core.compat.PacketEventsVersion;
 import com.minecraftcitiesnetwork.vanish.core.join.PendingJoins;
+import com.minecraftcitiesnetwork.vanish.core.packet.PlayerPositions;
 import com.minecraftcitiesnetwork.vanish.core.permission.AccessResolver;
 import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
@@ -19,6 +22,7 @@ import com.minecraftcitiesnetwork.vanish.paper.listener.QuitListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.WorldChangeListener;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessagesLoader;
 import com.minecraftcitiesnetwork.vanish.paper.names.PlayerNames;
+import com.minecraftcitiesnetwork.vanish.paper.packet.Packets;
 import com.minecraftcitiesnetwork.vanish.paper.names.ServerCachePlayerNames;
 import com.minecraftcitiesnetwork.vanish.paper.permission.LevelPermissions;
 import com.minecraftcitiesnetwork.vanish.paper.reload.ReloadService;
@@ -62,6 +66,7 @@ public final class VanishPlugin extends JavaPlugin {
     private final Sessions sessions = new Sessions();
     private final VisibilityRegistry registry = new VisibilityRegistry();
     private final PendingJoins pendingJoins = new PendingJoins();
+    private final PlayerPositions positions = new PlayerPositions();
     private final VisibilityChecker checker = new VisibilityChecker(this.vanishedPlayers, this.sessions,
             () -> policyOf(this.settings.get().layers()));
 
@@ -72,6 +77,7 @@ public final class VanishPlugin extends JavaPlugin {
     private @Nullable VanishService vanishService;
     private @Nullable ReloadService reloadService;
     private @Nullable LevelPermissions levelPermissions;
+    private @Nullable PacketListenerCommon packetListener;
 
     @Override
     public void onEnable() {
@@ -140,6 +146,7 @@ public final class VanishPlugin extends JavaPlugin {
         }
         VanishCommands.register(this);
         Features.register(this);
+        this.packetListener = Packets.register(this);
 
         getServer().getServicesManager().register(VanishApi.class, new VanishApiService(this.vanishedPlayers,
                 this.checker, this.sessions, service, id -> getServer().getPlayer(id) != null, this.playerNames::get,
@@ -148,6 +155,9 @@ public final class VanishPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.packetListener != null) {
+            PacketEvents.getAPI().getEventManager().unregisterListener(this.packetListener);
+        }
         getServer().getServicesManager().unregisterAll(this);
         if (this.vanishService != null) {
             this.vanishService.revealAllForShutdown();
@@ -216,6 +226,10 @@ public final class VanishPlugin extends JavaPlugin {
 
     public @NotNull VanishedPlayers vanishedPlayers() {
         return this.vanishedPlayers;
+    }
+
+    public @NotNull PlayerPositions positions() {
+        return this.positions;
     }
 
     public @NotNull VisibilityRegistry registry() {
