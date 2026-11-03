@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.paper.settings;
 
+import com.minecraftcitiesnetwork.vanish.core.suggestion.BufferWhitelist;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
@@ -12,5 +13,11 @@ public record CompatibilitySettings(
 ) {
     public CompatibilitySettings {
         tabCompleteWhitelist = List.copyOf(tabCompleteWhitelist);
+        // Compiled here so a bad regex fails the load, not every suggestion afterwards.
+        BufferWhitelist.of(tabCompleteWhitelist);
+    }
+
+    public @NotNull BufferWhitelist whitelist() {
+        return BufferWhitelist.of(this.tabCompleteWhitelist);
     }
 }

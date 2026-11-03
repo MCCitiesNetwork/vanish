@@ -70,4 +70,10 @@ class SettingsLoaderTest {
         writeBundledWith(dataFolder, "  vanish-commands: []\n", "");
         Assertions.assertThrows(IOException.class, () -> SettingsLoader.load(dataFolder, LOGGER));
     }
+
+    @Test
+    void anInvalidWhitelistRegexFailsTheLoad(@TempDir Path dataFolder) throws IOException {
+        writeBundledWith(dataFolder, "  tab-complete-whitelist: []", "  tab-complete-whitelist: [\"/plot (\"]");
+        Assertions.assertThrows(IOException.class, () -> SettingsLoader.load(dataFolder, LOGGER));
+    }
 }
