@@ -6,6 +6,8 @@ import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastSettings;
 import github.scarsz.discordsrv.DiscordSRV;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -17,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 final class DiscordAnnouncer implements Listener {
 
     private final VanishPlugin plugin;
+    private final AtomicBoolean failureLogged = new AtomicBoolean();
 
     DiscordAnnouncer(@NotNull VanishPlugin plugin) {
         this.plugin = plugin;
@@ -29,8 +32,7 @@ final class DiscordAnnouncer implements Listener {
             Player player = event.getPlayer();
             String text = plainText(player, MessageKeys.INTEGRATION_DISCORD_FAKE_QUIT);
             // As DiscordSRV's own quit listener does: Discord is never waited for on the main thread.
-            this.plugin.getServer().getScheduler().runTaskAsynchronously(this.plugin,
-                    () -> DiscordSRV.getPlugin().sendLeaveMessage(player, text));
+            sendLater(() -> DiscordSRV.getPlugin().sendLeaveMessage(player, text));
         }
     }
 
@@ -40,9 +42,26 @@ final class DiscordAnnouncer implements Listener {
         if (FakeAnnouncement.shouldSend(event.isSilent(), broadcast.fakeJoinOnReappear())) {
             Player player = event.getPlayer();
             String text = plainText(player, MessageKeys.INTEGRATION_DISCORD_FAKE_JOIN);
-            this.plugin.getServer().getScheduler().runTaskAsynchronously(this.plugin,
-                    () -> DiscordSRV.getPlugin().sendJoinMessage(player, text));
+            sendLater(() -> DiscordSRV.getPlugin().sendJoinMessage(player, text));
         }
+    }
+
+    /**
+     * Off the main thread, as DiscordSRV's own quit listener does. Skipped while DiscordSRV is not
+     * connected; a failure is logged once, because DiscordSRV may be disabled while a send waits.
+     */
+    private void sendLater(@NotNull Runnable send) {
+        this.plugin.getServer().getScheduler().runTaskAsynchronously(this.plugin, () -> {
+            try {
+                if (DiscordSRV.isReady) {
+                    send.run();
+                }
+            } catch (RuntimeException | LinkageError ex) {
+                if (this.failureLogged.compareAndSet(false, true)) {
+                    this.plugin.getLogger().log(Level.WARNING, "Could not send a fake join or leave to DiscordSRV; further failures are not logged.", ex);
+                }
+            }
+        });
     }
 
     /** Main thread: the tags read the player. */

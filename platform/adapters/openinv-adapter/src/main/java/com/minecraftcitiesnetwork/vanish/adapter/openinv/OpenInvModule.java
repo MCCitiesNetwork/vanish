@@ -2,15 +2,15 @@ package com.minecraftcitiesnetwork.vanish.adapter.openinv;
 
 import com.minecraftcitiesnetwork.pluginInfrastructure.modules.SimplePluginModule;
 import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
+import com.minecraftcitiesnetwork.vanish.paper.module.PartnerHook;
 import java.nio.file.Path;
-import java.util.logging.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Names no OpenInv type, so it loads even when OpenInv is missing. */
 public final class OpenInvModule extends SimplePluginModule<VanishPlugin> {
 
-    private @Nullable Runnable unregister;
+    private @Nullable PartnerHook hook;
 
     public OpenInvModule() {
     }
@@ -18,23 +18,14 @@ public final class OpenInvModule extends SimplePluginModule<VanishPlugin> {
     @Override
     public void initialize(@NotNull VanishPlugin plugin, @NotNull Path dataFolder) {
         super.initialize(plugin, dataFolder);
-        if (!plugin.getServer().getPluginManager().isPluginEnabled("OpenInv")) {
-            plugin.getLogger().info("OpenInv is not installed; openinv-adapter does nothing.");
-            return;
-        }
-        try {
-            this.unregister = OpenInvBinding.register(plugin);
-            plugin.getLogger().info("Hooked into OpenInv.");
-        } catch (LinkageError error) {
-            plugin.getLogger().log(Level.SEVERE, "OpenInv is enabled but its classes are not reachable.", error);
-        }
+        this.hook = PartnerHook.attach(plugin, "OpenInv", "openinv-adapter", () -> OpenInvBinding.register(plugin));
     }
 
     @Override
     public void shutdown(@NotNull VanishPlugin plugin) {
-        if (this.unregister != null) {
-            this.unregister.run();
-            this.unregister = null;
+        if (this.hook != null) {
+            this.hook.detach();
+            this.hook = null;
         }
         super.shutdown(plugin);
     }
