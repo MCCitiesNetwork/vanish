@@ -12,6 +12,7 @@ import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityPolicy;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
 import com.minecraftcitiesnetwork.vanish.paper.command.VanishCommands;
+import com.minecraftcitiesnetwork.vanish.paper.feature.Features;
 import com.minecraftcitiesnetwork.vanish.paper.listener.ConnectionListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.JoinListener;
 import com.minecraftcitiesnetwork.vanish.paper.listener.QuitListener;
@@ -138,6 +139,7 @@ public final class VanishPlugin extends JavaPlugin {
             joinListener.adopt(player);
         }
         VanishCommands.register(this);
+        Features.register(this);
 
         getServer().getServicesManager().register(VanishApi.class, new VanishApiService(this.vanishedPlayers,
                 this.checker, this.sessions, service, id -> getServer().getPlayer(id) != null, this.playerNames::get,
@@ -214,6 +216,10 @@ public final class VanishPlugin extends JavaPlugin {
 
     public @NotNull VanishedPlayers vanishedPlayers() {
         return this.vanishedPlayers;
+    }
+
+    public @NotNull VisibilityRegistry registry() {
+        return this.registry;
     }
 
     public @NotNull Sessions sessions() {
