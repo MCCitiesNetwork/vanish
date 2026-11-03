@@ -10,7 +10,7 @@ Vanish lets staff become undetectable to ordinary players on a Paper server, whi
 
 - A player who cannot see a vanished player gets no sign of them through any channel in section 8, including during that player's join.
 - The plugin loads only on Paper 26.3 or later with PacketEvents present.
-- Other plugins can compile against the `api` module alone.
+- Other plugins can compile against the `api` module alone and get the service from Bukkit's `ServicesManager`.
 - Removing every module jar leaves the core plugin fully working.
 
 ### Constraints
@@ -56,7 +56,7 @@ vanish/
   gradle/libs.versions.toml  Every version
   gradle.properties          Project version
   config/checkstyle/
-  api/                       VanishAPI, events
+  api/                       VanishApi, events
   core/                      Rules with no Paper dependency
   platform/
     paper-plugin/            The plugin. Jar name: vanish-paper-<version>.jar
@@ -67,12 +67,13 @@ vanish/
       openinv-adapter/
       placeholderapi-adapter/
       vault-adapter/
+      namebook-adapter/
     test-companion/          Test-only plugin, never shipped
 ```
 
 Dependencies run from `platform:paper-plugin` to `core` to `api`.
 
-- **`api` depends on Paper:** this is the permitted exception, because `VanishAPI` exposes `Player` and its events extend Bukkit `Event`. It uses `compileOnlyApi` plus `testRuntimeOnly`.
+- **`api` depends on Paper:** this is the permitted exception, because its events extend Bukkit `Event` and it registers through Bukkit's `ServicesManager`. It uses `compileOnlyApi` plus `testRuntimeOnly`.
 - **`core` has no Paper dependency,** so the build rejects a Bukkit import there and its rules test without a server.
 - **Persistence lives in `platform:paper-plugin`, not `core`,** because plugin-infrastructure's `SchemaMigrator` imports Paper, and using it beats hand-rolling a migrator.
 
@@ -103,6 +104,7 @@ dependencies:
     OpenInv: { load: BEFORE, required: false, join-classpath: true }
     PlaceholderAPI: { load: BEFORE, required: false, join-classpath: true }
     Vault: { load: BEFORE, required: false, join-classpath: true }
+    Namebook: { load: BEFORE, required: false, join-classpath: true }
 permissions: {} # Section 4 lists every node. Each is declared with a description and default.
 ```
 
@@ -122,6 +124,7 @@ The exact PacketEvents plugin name is confirmed against the 2.14.0 jar. At start
 | `SessionRegistry` | `paper-plugin` | Per-player runtime state: pickup flag, see and use levels |
 | `PacketGate` | `paper-plugin` | Registers one PacketEvents listener and passes packets to the filters in section 8 |
 | `MessageTagRegistry` | `paper-plugin` | Host interface where modules register extra message tags |
+| `PlayerNames` | `paper-plugin` | Host interface for name and UUID lookups. The default reads the server's player cache; `namebook-adapter` replaces it |
 | `SilentChestController` | `paper-plugin` | Host interface a module uses to take over silent chests |
 
 ### Lifecycle
@@ -131,15 +134,16 @@ The exact PacketEvents plugin name is confirmed against the 2.14.0 jar. At start
 1. Load settings and messages. A failure logs at SEVERE and disables the plugin.
 2. Open the database and migrate. A failure logs at SEVERE and disables the plugin.
 3. Load the set of vanished players into memory.
-4. Create services, then register commands, listeners and `PacketGate`.
+4. Create services, then register commands, listeners and `PacketGate`, and register `VanishApi` with the `ServicesManager`.
 5. Call `ModuleLifecycleManager.start()` last.
 
-`onDisable` calls `ModuleLifecycleManager.stop()` first. See section 5 for the rest.
+`onDisable` calls `ModuleLifecycleManager.stop()` first, then unregisters `VanishApi`. See section 5 for the rest.
 
 ### Threads
 
 - Bukkit state, including `hidePlayer` and `showPlayer`, changes on the main thread only.
-- One database executor runs all SQLite work. Classes take plain `Executor` parameters and never call `Bukkit.getScheduler()`.
+- One database executor runs all SQLite work. The only code that waits on a query is the join handler on Paper's configuration thread (section 5).
+- No code blocks a Netty network thread. Classes take plain `Executor` parameters and never call `Bukkit.getScheduler()`.
 - Async chains hop back with `thenAcceptAsync(..., mainThreadExecutor)`, check `player.isOnline()` after the hop, and end in `exceptionally`.
 - `PacketGate` and suggestion filters run off the main thread. They read `VisibilityRegistry` and never touch Bukkit state.
 - If nobody is vanished, packet filters return immediately. This keeps the cost near zero on most servers.
@@ -182,6 +186,7 @@ reloadable: false
 | `openinv-adapter` | Turns on OpenInv silent-container status for players with `vanish.silentchest`, on vanish and on join while vanished. Restores it on reappear and quit, unless it was already on. Turns off the core silent chest feature through `SilentChestController` |
 | `placeholderapi-adapter` | Registers the `<papi:name>` tag. Registers `%vanish_*%`: `isvanished` (aliases `isinvisible`, `vanished`, `invisible`), `vanishprefix`, `vanishsuffix`, `vanishedplayers`, `playercount`, `uselevel`, `seelevel`. Yes, no, prefix and suffix text comes from `integration.placeholder-*`. `vanishedplayers` respects `hide-invisible-in-commands` |
 | `vault-adapter` | Registers `<vault_group>`, `<vault_prefix>` and `<vault_suffix>` tags. They are empty if the player is offline |
+| `namebook-adapter` | Replaces the host's `PlayerNames` with one backed by Namebook's `Namebook` service, found through `NamebookFinder`. Compiles against `com.minecraftcitiesnetwork:namebook-api` (`1.0.1-SNAPSHOT`) as `compileOnly`. Shutdown restores the default |
 
 If an adapter is installed without its plugin, it logs one INFO line and does nothing.
 
@@ -227,9 +232,9 @@ public sealed interface ToggleResult {
 
 - **Root:** with no arguments, a player toggles their own vanish and the console gets usage. Cloud's parse and permission errors map to `common.invalid-usage` and `common.no-permission` through its exception handler.
 - **Other players:** `vanish.toggle.protected` protects a target from other players but not from the console.
-- **Offline targets:** a `VanishTargetParser` resolves online players, then offline names in the database. Only saved state changes.
+- **Offline targets:** a `VanishTargetParser` resolves online players first, then asks `PlayerNames.uuidOf`, then accepts a UUID typed in full. The lookup is async, so the parser returns a future. Only saved state changes. An unknown name gives `common.player-not-found`.
 - **Hidden targets:** with `hide-invisible-in-commands` on, a target the sender cannot see gives `common.player-not-found` and is left out of suggestions and the list.
-- **`list`:** includes offline vanished players and is built off the main thread. Online names are white, offline names gray, with a hover showing whether they are online here and when they last played. Clicking runs `off <name>` only if the viewer may vanish others and the target lacks `vanish.toggle.protected`. The console gets plain text, with offline names tagged `[offline]`.
+- **`list`:** includes offline vanished players and is built off the main thread. Online names are white, offline names gray, with a hover showing whether they are online here and when they last played. Clicking runs `off <name>` only if the viewer may vanish others and the target lacks `vanish.toggle.protected`. The console gets plain text, with offline names tagged `[offline]`. Offline names come from one `PlayerNames.namesOf` call for the whole list. A UUID with no known name is shown as the UUID.
 - **`help`:** shows the plugin version, then only the commands the sender can run, then every declared permission with its description. Players get hover text; the console gets plain text.
 - **`pickups`:** toggles and saves the player's item pickup setting. A failed save reports `common.storage-error`, and the setting stays as it was.
 - **`setlevel`:** needs layers on and the player vanished. The level must be from 1 to `max-level`. It re-hides and reveals for all online players at once, and lasts until the player rejoins.
@@ -308,9 +313,26 @@ The registry updates first because `hidePlayer` queues packets that network thre
 
 ### Join
 
-1. **`AsyncPlayerPreLoginEvent` (MONITOR):** read vanish state and pickup preference into a pending cache. This thread is already off the main thread, so it may block on the query. A failed read logs a warning and treats the player as not vanished.
+Paper's login sequence, as read from Paper's source for 26.3:
+
+| Stage | Event | Thread | Used for |
+|---|---|---|---|
+| Login | `AsyncPlayerPreLoginEvent` | Virtual `User Authenticator` thread | Not used |
+| Login | `PlayerConnectionValidateLoginEvent` | Main | Not used |
+| Configuration | `AsyncPlayerConnectionConfigureEvent` | Virtual `Configuration Thread`; the connection waits until handlers return | Read vanish state |
+| Join | `PlayerJoinEvent` | Main. Fired before Paper sends the player's tab entry or starts tracking their entity | Apply vanish state |
+
+**Events not used:**
+- **`PlayerLoginEvent`:** deprecated since 1.21.6. It also creates the player entity early.
+- **`PlayerConnectionValidateLoginEvent`:** for allowing or denying a login, and vanish never denies one. No `Player` exists yet, so permissions cannot be checked there.
+- **`AsyncPlayerPreLoginEvent`:** meant for allow and deny checks too, and it runs before configuration. Reading state there would be staler than reading it in the configure event.
+
+Neither async event runs on a Netty network thread. Paper runs each connection's configure handlers on its own virtual thread and holds that connection in configuration until they finish, so it is built for this kind of wait.
+
+1. **`AsyncPlayerConnectionConfigureEvent`:** read the player's row by the profile's UUID into a pending cache, as `Loaded(vanished, itemPickups)` or `Failed`. `PlayerConnectionCloseEvent` removes the entry for a player who disconnects before joining.
 2. **`PlayerJoinEvent` (LOWEST), before anything else runs:**
-   - Consume the pending entry and create the session. A missing entry logs a warning and treats the player as not vanished.
+   - Consume the pending entry and create the session.
+   - If the entry is `Failed` or missing, fail closed. A player with `vanish.command.toggle` is vanished and sent `common.storage-error`; anyone else is treated as not vanished. Hiding a staff member by mistake is safer than revealing one.
    - If `check-permission-on-login` is on and the player lost permission to vanish, clear state.
    - If `auto-vanish-on-join` is on and the player is not vanished but has `vanish.joinvanished`, set state and fire `PlayerAutoVanishOnJoinEvent`. This may re-vanish a player just cleared above if they qualify.
    - If vanished: set metadata, fill `VisibilityRegistry` and hide from those who cannot see them.
@@ -325,7 +347,7 @@ The registry updates first because `hidePlayer` queues packets that network thre
    - The gamemode after 1 tick if `reapply-on-join` is on and the per-world or default value is not `KEEP`.
    - On an auto-vanish join, the vanish gamemode applies only if `always-apply-on-join-vanished` is on.
 
-No `PlayerLoginEvent` handler exists, because no `Player` exists during Paper's login validation. Test J1 in section 11 checks visibility from the first tick.
+**Why hiding at join is in time:** after `PlayerJoinEvent` returns, Paper sends tab entries only to players who pass `canSee`, then starts entity tracking. A player hidden at LOWEST is never announced to anyone who cannot see them. Test J1 confirms this on a live server.
 
 ### Quit
 
@@ -356,25 +378,38 @@ Stop modules, then cancel tasks and restore silent chest and gamemode state. Sho
 
 ## 6. Storage
 
-The data only has to survive restarts, and only this plugin reads it (other plugins go through `VanishAPI`), so the engine is SQLite, in `plugins/Vanish/vanish.db`. It uses MyBatis with annotation mappers and one pooled connection.
+The data only has to survive restarts, and only this plugin reads it (other plugins go through `VanishApi`), so the engine is SQLite, in `plugins/Vanish/vanish.db`. It uses MyBatis with annotation mappers and one pooled connection.
 
 `sql/migrations/V1__vanish_state.sql`:
 
 ```sql
 CREATE TABLE IF NOT EXISTS PlayerVanishState (
     playerUuid BLOB NOT NULL PRIMARY KEY,
-    playerName TEXT NOT NULL,
     vanished INTEGER NOT NULL,
     itemPickups INTEGER NOT NULL
 );
-
-CREATE INDEX IF NOT EXISTS idx_player_vanish_state_name ON PlayerVanishState (playerName COLLATE NOCASE);
 ```
 
 - **Mappers:** `VanishStateMapper` declares the contract and `SqliteVanishStateMapper` holds the SQL, with `@Param` on every parameter. Rows map to `record VanishStateEntity`.
 - **Migrations:** `VanishSchemaMigrator` subclasses `SchemaMigrator`, with a `vanish_schema_version` table. Each script is also registered in its step list.
-- **Memory:** the set of vanished UUIDs loads at startup, so `isInvisible` and `VanishAPI` never touch the database. Writes update memory first, then run on the database executor.
+- **Memory:** the set of vanished UUIDs loads at startup, so visibility checks and `VanishApi` queries never touch the database. Writes update memory first, then run on the database executor.
 - **Defaults:** a player with no row uses `default-item-pickups`.
+- **No player names:** looking names up is `PlayerNames`'s job, so storing them here would duplicate it.
+
+### Name lookups
+
+```java
+public interface PlayerNames {
+    @NotNull CompletableFuture<Optional<String>> nameOf(@NotNull UUID player);
+    @NotNull CompletableFuture<Optional<UUID>> uuidOf(@NotNull String name);
+    @NotNull CompletableFuture<Map<UUID, Optional<String>>> namesOf(@NotNull Collection<UUID> players);
+}
+```
+
+- **Default, `ServerCachePlayerNames`:** `Server#getOfflinePlayerIfCached(name)` turns a name into a UUID, and `OfflinePlayer#getName` gives a name for a UUID. Neither contacts Mojang. Players who have left the server's player cache are unknown.
+- **With `namebook-adapter`:** lookups go to Namebook, which records every join in its database and falls back to other sources. Namebook's futures never fail and complete on Namebook's own thread, so callers hop to the main thread before touching Bukkit.
+- **Why a host interface:** the commands and list need names whether or not Namebook is installed. The adapter swaps the implementation, so no core code names a Namebook type.
+- **Failure:** a lookup that finds nothing gives an empty result, the same as an unknown player.
 - **Last played:** comes from `OfflinePlayer#getLastSeen`.
 
 ## 7. Features
@@ -457,7 +492,7 @@ Staff who can see the player get the saved gamemode through a player-info rewrit
 |---|---|
 | `EntityPacketFilter` | Safety net. Cancels spawn, move, teleport, look, velocity, metadata, equipment, animation, status, effect, attribute, attach, passenger, collect and block-break-animation packets for a hidden entity |
 | `PlayerInfoFilter` | Safety net. Removes hidden players' entries from player-info updates. Empty packets are cancelled. Also handles the spectator rewrites from section 7 |
-| `SuggestionPacketFilter` | Safety net for suggestion packets that bypass Paper's event. Removes entries whose text or tooltip exactly matches a hidden name, ignoring case. Applies the same whitelist |
+| `SuggestionPacketFilter` | Safety net for suggestion packets sent around Paper's event, such as by another plugin through PacketEvents. Applies the same matching rule and whitelist as the event filter |
 | `TeamPacketFilter` | Removes hidden names from team packet modes create, add and remove |
 | `SoundFilter` | Cancels `PLAYERS`-category sounds within distance² 2 of a hidden player in the same world, and entity sounds keyed to a hidden player |
 | `ParticleFilter` | Cancels block and falling-dust particles within distance² 3 of a hidden player in the same world |
@@ -466,10 +501,46 @@ Staff who can see the player get the saved gamemode through a player-info rewrit
 Other channels:
 
 - **Server list:** on `PaperServerListPingEvent` at HIGH, `adjust-online-count` subtracts vanished players and `adjust-player-sample` removes them from the hover list. Maximum players is untouched. Errors log once.
-- **Tab completion:** on `AsyncPlayerSendSuggestionsEvent`, removes suggestions whose text or tooltip exactly matches the name of a vanished player the viewer cannot see, ignoring case. Paper fires this event on every suggestion path, so it covers Brigadier, Cloud and Bukkit commands. `AsyncTabCompleteEvent` and `TabCompleteEvent` are not used, because neither fires for every path: Cloud's commands never reach `TabCompleteEvent`. The event can run off the main thread, so the filter reads `VisibilityRegistry` only.
-  - **Whitelist:** suggestions are left alone if the buffer matches a `compatibility.tab-complete-whitelist` regex. The list is empty by default.
+- **Tab completion:** see section 8.1.
 
 Packet names are confirmed against PacketEvents 2.14.0 when building.
+
+### 8.1 Tab completion
+
+Read from Paper's source for 26.3. A client gets player names for suggestions from two places.
+
+**1. Its own player list.** For native argument types such as `entity`, `game_profile` and `score_holder`, and for names in chat, the client completes from the players it knows. `hidePlayer` sends `ClientboundPlayerInfoRemovePacket`, so a hidden player is not in that list, and `PlayerInfoFilter` stops them being added back. Nothing more is needed here.
+
+**2. The server's reply to a suggestion request.** When the client asks the server, Paper calls `AsyncTabCompleteEvent` on its own tab-complete thread pool, and then takes one of two routes:
+
+| Route | When | Suggestions come from |
+|---|---|---|
+| Handled | A plugin, such as Cloud's legacy async listener, marks `AsyncTabCompleteEvent` handled | That plugin's completion list |
+| Normal | Nobody handles it | Brigadier, which runs Paper's Brigadier commands, Cloud's Brigadier commands, and Bukkit commands through `BukkitCommandNode` |
+
+Both routes call `AsyncPlayerSendSuggestionsEvent` with the final `Suggestions`, then send the packet only if the result is not empty. Paper builds `ClientboundCommandSuggestionsPacket` nowhere else. So the event sees every suggestion the server sends.
+
+**Why the earlier events miss:**
+- `TabCompleteEvent` fires only inside `BukkitCommandNode`, for old-style Bukkit commands. Brigadier commands, including Cloud's, never reach it.
+- `AsyncTabCompleteEvent` comes before the suggestions exist on the normal route, so it cannot filter them.
+
+**Why built-in filtering is not enough:**
+- Vanilla's player name suggestions filter by `canSee`, but skip that for holders of `paper.bypass-visibility.tab-completion`. That permission is not registered, so it defaults to op. An op without `vanish.see` would still get vanished names.
+- Bukkit's default command completion and Cloud's `PlayerParser` filter by `canSee`. Custom suggestion code often does not.
+
+**The filter.** `AsyncPlayerSendSuggestionsEvent` at HIGHEST, ignoring cancelled events:
+
+1. Skip if nobody is vanished, or if the buffer matches a `compatibility.tab-complete-whitelist` regex. The list is empty by default.
+2. Collect the names of vanished players the viewer cannot see, from `VisibilityRegistry`.
+3. For each suggestion, split its text and its tooltip's plain text into tokens on every character that cannot appear in a player name (anything but letters, digits and `_`).
+4. Remove the suggestion if any token equals a hidden name, ignoring case.
+5. Replace the event's `Suggestions` with the remaining ones, keeping the original range. If none remain, Paper sends nothing.
+
+Token matching catches names inside longer text, such as `team:Steve` or `Steve (online)`, without matching part of a word: a hidden `Steve` does not remove `Stevenson`.
+
+The event runs on Paper's tab-complete threads or the main thread, so the filter reads only `VisibilityRegistry` and touches no Bukkit state.
+
+**Whitelist:** regexes match the whole buffer the client sent. A plot plugin whose commands must still offer every name can be listed here.
 
 ## 9. Messages
 
@@ -508,28 +579,58 @@ Vault and PlaceholderAPI values may hold legacy colour codes, so adapters conver
 
 ## 10. Developer API
 
-### `VanishAPI`
+### `VanishApi`
+
+An interface, implemented in `platform:paper-plugin` and registered with Bukkit's `ServicesManager` at enable. Other plugins get it with `Bukkit.getServicesManager().load(VanishApi.class)`.
+
+**Why not static:** a service has a clear lifetime (registered on enable, unregistered on disable), so callers cannot reach a half-started or stopped plugin through a static field. Callers can also replace it with a fake in their own tests.
+
+**Why UUIDs:** vanish state is stored per UUID and applies to offline players, so a `Player` is only needed where the answer depends on live permissions.
 
 ```java
-public final class VanishAPI {
-    static Set<UUID> getInvisiblePlayers();
-    static Set<UUID> getAllInvisiblePlayers();
-    static boolean isInvisible(Player player);
-    static boolean isInvisibleOffline(UUID id);
-    static int getLayeredUsePermissionLevel(Player player);
-    static int getLayeredSeePermissionLevel(Player player);
-    static boolean canSee(Player viewer, Player target);
-    static void hidePlayer(Player player);
-    static void hidePlayer(Player player, boolean silent);
-    static void showPlayer(Player player);
-    static void showPlayer(Player player, boolean silent);
-    static void setLayeredUsePermissionLevel(Player player, int level);
-    static CompletableFuture<Void> reloadConfig();
-    static Plugin getPlugin();
+public interface VanishApi {
+
+    /** Every vanished player, online or offline. */
+    @NotNull Set<UUID> vanishedPlayers();
+
+    /** Vanished players who are online on this server. */
+    @NotNull Set<UUID> onlineVanishedPlayers();
+
+    boolean isVanished(@NotNull UUID playerId);
+
+    /**
+     * Whether the viewer can see the target. True if the target is not vanished.
+     * False if the target is vanished and the viewer is offline, because permissions are unknown.
+     */
+    boolean canSee(@NotNull UUID viewerId, @NotNull UUID targetId);
+
+    /** Empty if the player is offline, because levels come from live permissions. */
+    @NotNull OptionalInt useLevel(@NotNull UUID playerId);
+
+    @NotNull OptionalInt seeLevel(@NotNull UUID playerId);
+
+    /** Works for offline players: only their saved state changes. */
+    @NotNull CompletableFuture<VanishChange> vanish(@NotNull UUID playerId, boolean silent);
+
+    @NotNull CompletableFuture<VanishChange> reappear(@NotNull UUID playerId, boolean silent);
+
+    /** Until the player rejoins. Throws IllegalStateException if the player is offline. */
+    void setUseLevel(@NotNull UUID playerId, int level);
 }
 ```
 
-`getInvisiblePlayers` returns online vanished players, and `getAllInvisiblePlayers` includes offline ones. Query methods are thread-safe and read memory only. Control methods must be called on the main thread and throw `IllegalStateException` otherwise. Breaking a signature here is a major version.
+```java
+public sealed interface VanishChange {
+    record Changed() implements VanishChange {}
+    record AlreadyInState() implements VanishChange {}
+    record Cancelled() implements VanishChange {}
+    record StorageFailed() implements VanishChange {}
+}
+```
+
+- **Threads:** queries read memory only and are safe from any thread. `vanish` and `reappear` may be called from any thread; they run the sequence on the main thread, and the future completes there.
+- **Dropped:** `reloadConfig` and `getPlugin`. Reloading is an admin action, and a plugin that needs Vanish's `Plugin` can get it from the `PluginManager`.
+- **Compatibility:** breaking a signature here is a major version.
 
 ### Events
 
@@ -585,10 +686,10 @@ Plugwright only sees what a player sees, so `platform:test-companion` provides t
 | L1 | Each section 8 filter blocks its channel |
 | L2 | Silent chest gives no lid animation or sound for a nearby player |
 | L3 | With spectator marking on, staff see a spectator in tab and the player still renders properly |
-| T1 | A non-op viewer gets no hidden name from the test command, in Brigadier mode and in async-suggestion mode. Covers `PlayerParser`, `OfflinePlayerParser`, a selector argument, a custom provider using `getOnlinePlayers()`, and a tooltip holding a hidden name |
+| T1 | A viewer without `vanish.see` gets no hidden name in suggestions, both as an op and as a non-op. Covers the test command in Cloud's Brigadier and async modes, with `PlayerParser`, `OfflinePlayerParser`, a selector argument, a custom provider using `getOnlinePlayers()`, a name inside longer text (`team:<name>`) and a tooltip holding a hidden name. Also covers a Bukkit command, a vanilla command such as `/msg`, and a native `entity` argument completed by the client |
 | R1 | A reload with bad YAML keeps the previous settings. A good reload keeps vanished players hidden |
 | S1 | After shutdown and restart, vanished players stay vanished |
-| M1 | Each adapter works with its plugin installed, and the core runs normally with no module jars |
+| M1 | Each adapter works with its plugin installed, and the core runs normally with no module jars. With `namebook-adapter`, an offline vanished player who has left the server's player cache is still targeted by name and listed by name |
 
 Anything these cannot reach is verified by hand with `runServer` and reported as manually verified.
 
@@ -685,10 +786,12 @@ debug: false
 
 | Limitation | Why it is accepted | When to revisit |
 |---|---|---|
-| A joining player may be briefly visible if `PlayerJoinEvent` runs after the server sends their tab entry | No `Player` exists earlier, and the packet filters already block entity and tab packets once the registry is filled | If test J1 fails |
+| A database failure at join vanishes staff who were visible | Hiding staff by mistake is safer than revealing them; they are told and can reappear | If storage failures become common |
+| Without Namebook, offline players whose names have left the server's player cache can only be targeted by UUID, and are listed by UUID | Names are not stored; Namebook is the answer for servers that need them | Never; install `namebook-adapter` |
 | A packet filter that throws lets the packet through | Keeps the server working, and the error is logged, though one packet could reveal a player | If filter errors appear in practice |
-| Names inside longer suggestion text, such as `team:Steve`, are not removed | Substring matching would remove legitimate suggestions | If a popular plugin formats suggestions this way |
-| Native `entity` arguments may be completed by the client from its tab list, with no server filter involved | Hidden players are not in that tab list | If test T1 shows a leak |
+| A suggestion containing a word equal to a hidden name is removed, even if it means something else; for example, a hidden player named `list` hides `/vanish list` from suggestions for viewers who cannot see them | Removing a suggestion costs less than revealing a player | If it affects real command names |
+| Player names used as literal nodes in a plugin's command tree are sent with the tree and not filtered | Rewriting the command tree packet is fragile, and few plugins do this | If a plugin is found doing it |
+| Suggestions changed by another plugin after HIGHEST, or sent by a plugin directly, are caught only by `SuggestionPacketFilter` | The event is the main filter; the packet filter is the backstop | If T1 shows a leak |
 | Spectator marking depends on how the client treats other players in spectator mode | It is off by default | If test L3 fails |
 | Silent chests switch the player to spectator, which staff could see | A player-info rewrite hides it from staff | If the rewrite proves unreliable |
 | `/v` and `/vlist` may be held by another plugin | The name is fixed by choice, and `/vanish` always works | If it causes real conflicts |
