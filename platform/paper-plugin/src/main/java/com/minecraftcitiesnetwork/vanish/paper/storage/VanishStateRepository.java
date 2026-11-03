@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * Async access to vanish state. Futures complete on the database executor; callers hop to the main
  * thread before touching Bukkit. A database failure completes the future exceptionally.
  */
-public final class VanishStateRepository {
+public final class VanishStateRepository implements VanishStateStore {
 
     private final SqliteDatabase database;
     private final Executor databaseExecutor;
@@ -22,6 +22,7 @@ public final class VanishStateRepository {
         this.databaseExecutor = databaseExecutor;
     }
 
+    @Override
     public @NotNull CompletableFuture<Optional<VanishStateEntity>> find(@NotNull UUID player) {
         return CompletableFuture.supplyAsync(() -> {
             try (SqlSessionWrapper session = this.database.session(true)) {
@@ -30,6 +31,7 @@ public final class VanishStateRepository {
         }, this.databaseExecutor);
     }
 
+    @Override
     public @NotNull CompletableFuture<Set<UUID>> vanishedPlayers() {
         return CompletableFuture.supplyAsync(() -> {
             try (SqlSessionWrapper session = this.database.session(true)) {
@@ -38,6 +40,7 @@ public final class VanishStateRepository {
         }, this.databaseExecutor);
     }
 
+    @Override
     public @NotNull CompletableFuture<Void> saveVanished(@NotNull UUID player, boolean vanished, boolean defaultItemPickups) {
         return CompletableFuture.runAsync(() -> {
             try (SqlSessionWrapper session = this.database.session(true)) {
@@ -46,6 +49,7 @@ public final class VanishStateRepository {
         }, this.databaseExecutor);
     }
 
+    @Override
     public @NotNull CompletableFuture<Void> saveItemPickups(@NotNull UUID player, boolean itemPickups, boolean defaultVanished) {
         return CompletableFuture.runAsync(() -> {
             try (SqlSessionWrapper session = this.database.session(true)) {
