@@ -504,7 +504,7 @@ Other channels:
 - **Server list:** on `PaperServerListPingEvent` at HIGH, `adjust-online-count` subtracts vanished players and `adjust-player-sample` removes them from the hover list. Maximum players is untouched. Errors log once.
 - **Tab completion:** see section 8.1.
 
-Packet names are confirmed against PacketEvents 2.14.0 when building.
+Paper itself already skips viewers who cannot see a player for server-wide broadcasts, block-break effects, latency updates and that player's own sounds, so these filters catch what another plugin sends straight to a client. Every filter has a live test that sends its packet through PacketEvents, around Paper, with a visible player as the control; disabling a filter fails exactly its own test.
 
 ### 8.1 Tab completion
 
@@ -802,6 +802,7 @@ debug: false
 | `/v` and `/vlist` may be held by another plugin | The name is fixed by choice, and `/vanish` always works | If it causes real conflicts |
 | The commands restriction checks the first word only, so aliases pass unless listed | Resolving every plugin's aliases is unreliable | If admins report bypasses |
 | A filter clash with another plugin needs a new build, since filters have no switches | Switches would allow accidental leaks | If clashes become common |
+| The sleep message's "needed" number is exact only when everyone must sleep | The filter runs on a network thread and cannot read the `playersSleepingPercentage` gamerule | If anyone runs a lower sleep percentage |
 | New Minecraft versions may add packet types the filters do not know | Cannot be anticipated, so filters are reviewed on each version bump | Each Minecraft update |
 | `plugin-infrastructure` is only published as `1.0.0-SNAPSHOT`, so builds are not fully reproducible | It is the only published version | When a release is published |
 | Live tests depend on MCProtocolLib keeping up with new Minecraft versions | It has so far, because Geyser depends on it | Each Minecraft update |

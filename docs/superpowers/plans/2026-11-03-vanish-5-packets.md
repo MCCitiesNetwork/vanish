@@ -25,6 +25,10 @@
 
 `code-style`, `implement`, `testing`, `threading` (every filter runs on a network thread).
 
+## Changes made while building
+
+None: every filter compiled against PacketEvents 2.14.0 as written, and the companion's constructors matched. Disabling each filter failed exactly its own live test.
+
 ## Baseline
 
 `main` at `208b274`: 204 unit tests and 13 live tests, all passing.

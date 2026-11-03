@@ -21,6 +21,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `api` | `VanishApi` and events. Depends on Paper |
 | `core` | Rules with no Paper dependency |
 | `platform:paper-plugin` | The plugin. Jar: `vanish-paper-<version>.jar` |
+| `platform:test-companion` | Test-only plugin with `/vtest`, which sends crafted packets around Paper for the packet live tests. Never shipped |
 | `live-tests` | `LiveServer` (a real Paper server), `TestClient` (a real 26.3 client), and the live tests |
 
 ## Layout in platform:paper-plugin
@@ -37,6 +38,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `permission` | `LevelPermissions`: registers level nodes from `max-level` |
 | `reload` | `ReloadService`: loads every file off the main thread, then swaps |
 | `feature` | Protections, restrictions, chat suffix, command list and custom replies, broadcasts, action bar, state-change commands, server list, suggestion filter |
+| `packet` | `PacketGate` (the one PacketEvents listener), the seven filters, `PositionListener` feeding `PlayerPositions` |
 
 ## Layout in core
 
@@ -70,3 +72,5 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - A new vanish behaviour needs a live test, and the test must be seen failing once with the behaviour removed. J2 and the other join tests cover different code paths in `VanishService`.
 - Cloud's `greedyFlagYieldingStringParser` reports an empty value when a flag follows straight on. Treat blank as absent.
 - The suggestion filter's live test needs `see-permission-enabled: false`: ops see vanished players by default, and ops also bypass vanilla's own suggestion filter, so only that setting produces the leak the filter exists for.
+- Packet filters run on network threads: they read only `VisibilityRegistry`, `PlayerPositions` and the settings reference, never Bukkit.
+- Every packet filter needs a live test that sends its packet through `/vtest` with a visible player as control, and that fails when the filter is disabled.
