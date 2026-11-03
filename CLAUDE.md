@@ -36,6 +36,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `listener` | Connection (reads state while configuring), join, quit and world change |
 | `permission` | `LevelPermissions`: registers level nodes from `max-level` |
 | `reload` | `ReloadService`: loads every file off the main thread, then swaps |
+| `feature` | Protections, restrictions, chat suffix, command list and custom replies, broadcasts, action bar, state-change commands, server list, suggestion filter |
 
 ## Layout in core
 
@@ -68,3 +69,4 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - Live tests wipe `plugins/Vanish` on every server start, and share one server per test class, so each test uses its own player names.
 - A new vanish behaviour needs a live test, and the test must be seen failing once with the behaviour removed. J2 and the other join tests cover different code paths in `VanishService`.
 - Cloud's `greedyFlagYieldingStringParser` reports an empty value when a flag follows straight on. Treat blank as absent.
+- The suggestion filter's live test needs `see-permission-enabled: false`: ops see vanished players by default, and ops also bypass vanilla's own suggestion filter, so only that setting produces the leak the filter exists for.

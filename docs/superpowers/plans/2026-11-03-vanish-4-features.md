@@ -28,6 +28,10 @@ Plan 3's series put features and the PacketEvents filters in one plan. They are 
 - **`tab-complete-whitelist` regexes are checked at load.** A bad regex fails the load or the reload with the pattern's error, instead of failing every suggestion later.
 - **Ordinary vanished players are filtered from suggestions through `VisibilityRegistry`,** which network threads may read. Offline vanished players are never in a viewer's hidden set, so a staff member still gets their names from `/vanish` suggestions.
 
+## Changes made while building
+
+None: every task built and passed as written. Each live test was seen failing with its feature disabled (Task 6).
+
 ## Baseline
 
 `main` at `1314cfc`: 187 unit tests and 9 live tests, all passing.
