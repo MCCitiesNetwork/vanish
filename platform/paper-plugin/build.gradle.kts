@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.configurate.yaml)
     implementation(libs.plugin.infrastructure)
     implementation(libs.mybatis)
+    implementation(libs.cloud.paper)
     // Paper provides SLF4J to plugins (and paper-api brings it to tests), so it is not shaded.
     implementation(libs.sqlite.jdbc) {
         exclude(group = "org.slf4j")

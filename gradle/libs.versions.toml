@@ -12,6 +12,7 @@ plugin-infrastructure = "1.0.0-SNAPSHOT"
 mybatis = "3.5.19"
 sqlite-jdbc = "3.46.1.0"
 packetevents-modrinth = "2.14.0+spigot"
+cloud = "2.0.1"
 
 [libraries]
 shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
@@ -21,6 +22,7 @@ configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref 
 plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastructure", version.ref = "plugin-infrastructure" }
 mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloud" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

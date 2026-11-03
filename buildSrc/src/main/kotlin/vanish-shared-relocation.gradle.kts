@@ -16,6 +16,8 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
         "org.yaml",
         "org.apache.ibatis",
         "org.sqlite",
+        // Cloud is shaded; another plugin may ship a different version.
+        "org.incendo.cloud",
     ).forEach {
         relocate(it, "$prefix.$it")
     }
