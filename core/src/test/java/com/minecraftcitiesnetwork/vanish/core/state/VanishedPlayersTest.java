@@ -1,0 +1,48 @@
+package com.minecraftcitiesnetwork.vanish.core.state;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+class VanishedPlayersTest {
+
+    private static final UUID ALEX = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID SAM = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+    @Test
+    void theSavedSetIsLoadedWhole() {
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(SAM, true);
+        players.replaceAll(List.of(ALEX));
+        Assertions.assertEquals(Set.of(ALEX), players.all());
+    }
+
+    @Test
+    void vanishingAndReappearingUpdateTheSet() {
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(ALEX, true);
+        Assertions.assertTrue(players.isVanished(ALEX));
+        players.setVanished(ALEX, false);
+        Assertions.assertFalse(players.isVanished(ALEX));
+    }
+
+    @Test
+    void onlyOnlineVanishedPlayersAreCountedAsOnline() {
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(ALEX, true);
+        players.setVanished(SAM, true);
+        players.markOnline(ALEX);
+        Assertions.assertEquals(Set.of(ALEX), players.onlineVanished());
+        players.markOffline(ALEX);
+        Assertions.assertEquals(Set.of(), players.onlineVanished());
+    }
+
+    @Test
+    void returnedSetsCannotChangeTheState() {
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(ALEX, true);
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> players.all().add(SAM));
+    }
+}

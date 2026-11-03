@@ -1,0 +1,108 @@
+package com.minecraftcitiesnetwork.vanish.core.visibility;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Which vanished player is hidden from which viewer, the hidden players' names for suggestion filtering,
+ * and entity IDs for packet filtering. Written on the main thread; read from network threads, which is
+ * why every collection is concurrent and {@link #nobodyHidden()} is a single atomic read.
+ */
+public final class VisibilityRegistry {
+
+    private final Map<UUID, Set<UUID>> hiddenByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, String> lowerCaseNames = new ConcurrentHashMap<>();
+    private final Map<Integer, UUID> playersByEntity = new ConcurrentHashMap<>();
+    private final AtomicInteger hiddenPairs = new AtomicInteger();
+
+    public void hide(@NotNull UUID viewer, @NotNull UUID target, @NotNull String targetName) {
+        this.lowerCaseNames.put(target, targetName.toLowerCase(Locale.ROOT));
+        if (this.hiddenByViewer.computeIfAbsent(viewer, key -> ConcurrentHashMap.newKeySet()).add(target)) {
+            this.hiddenPairs.incrementAndGet();
+        }
+    }
+
+    public void show(@NotNull UUID viewer, @NotNull UUID target) {
+        Set<UUID> targets = this.hiddenByViewer.get(viewer);
+        if (targets != null && targets.remove(target)) {
+            this.hiddenPairs.decrementAndGet();
+        }
+    }
+
+    public boolean isHidden(@NotNull UUID viewer, @NotNull UUID target) {
+        Set<UUID> targets = this.hiddenByViewer.get(viewer);
+        return targets != null && targets.contains(target);
+    }
+
+    public @NotNull Set<UUID> hiddenFrom(@NotNull UUID viewer) {
+        Set<UUID> targets = this.hiddenByViewer.get(viewer);
+        return targets == null ? Set.of() : Set.copyOf(targets);
+    }
+
+    /** Lower-case names of the players hidden from this viewer. */
+    public @NotNull Set<String> hiddenNamesFor(@NotNull UUID viewer) {
+        Set<String> names = new HashSet<>();
+        for (UUID target : hiddenFrom(viewer)) {
+            String name = this.lowerCaseNames.get(target);
+            if (name != null) {
+                names.add(name);
+            }
+        }
+        return Set.copyOf(names);
+    }
+
+    public boolean nobodyHidden() {
+        return this.hiddenPairs.get() == 0;
+    }
+
+    /** Removes a player who left, both as a viewer and as a hidden target. */
+    public void forgetPlayer(@NotNull UUID player) {
+        Set<UUID> asViewer = this.hiddenByViewer.remove(player);
+        if (asViewer != null) {
+            this.hiddenPairs.addAndGet(-asViewer.size());
+        }
+        for (Set<UUID> targets : this.hiddenByViewer.values()) {
+            if (targets.remove(player)) {
+                this.hiddenPairs.decrementAndGet();
+            }
+        }
+        this.lowerCaseNames.remove(player);
+    }
+
+    /** Every hidden pair, viewer to targets. */
+    public @NotNull Map<UUID, Set<UUID>> snapshot() {
+        Map<UUID, Set<UUID>> copy = new HashMap<>();
+        this.hiddenByViewer.forEach((viewer, targets) -> {
+            if (!targets.isEmpty()) {
+                copy.put(viewer, Set.copyOf(targets));
+            }
+        });
+        return Map.copyOf(copy);
+    }
+
+    public void clear() {
+        this.hiddenByViewer.clear();
+        this.lowerCaseNames.clear();
+        this.hiddenPairs.set(0);
+    }
+
+    public void trackEntity(int entityId, @NotNull UUID player) {
+        this.playersByEntity.put(entityId, player);
+    }
+
+    public void untrackEntity(int entityId) {
+        this.playersByEntity.remove(entityId);
+    }
+
+    public @Nullable UUID playerForEntity(int entityId) {
+        return this.playersByEntity.get(entityId);
+    }
+}
