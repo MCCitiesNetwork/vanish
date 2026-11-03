@@ -15,7 +15,11 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.time.Duration;
 import net.kyori.adventure.text.Component;
+import org.cloudburstmc.math.vector.Vector3d;
+import org.cloudburstmc.math.vector.Vector3i;
 import org.geysermc.mcprotocollib.network.ClientSession;
 import org.geysermc.mcprotocollib.network.Session;
 import org.geysermc.mcprotocollib.network.event.session.SessionAdapter;
@@ -25,7 +29,12 @@ import org.geysermc.mcprotocollib.protocol.MinecraftConstants;
 import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
 import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntry;
 import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntryAction;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.Effect;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.object.Direction;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.player.GameMode;
+import org.geysermc.mcprotocollib.protocol.data.game.entity.player.Hand;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
+import org.geysermc.mcprotocollib.protocol.data.game.level.notify.GameEvent;
 import org.geysermc.mcprotocollib.protocol.data.game.level.sound.SoundCategory;
 import org.geysermc.mcprotocollib.protocol.data.status.ServerStatusInfo;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
@@ -34,16 +43,25 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.Clientbound
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoUpdatePacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundAddEntityPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveMobEffectPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundUpdateMobEffectPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundMoveEntityPosPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveEntitiesPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundPlayerPositionPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.inventory.ClientboundOpenScreenPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundBlockEventPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundGameEventPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundLevelParticlesPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSoundPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.scoreboard.ClientboundSetPlayerTeamPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.inventory.ServerboundContainerClosePacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundAcceptTeleportationPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundPlayerInputPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.ServerboundUseItemOnPacket;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 /**
@@ -66,6 +84,14 @@ final class TestClient implements AutoCloseable {
     private final Map<UUID, Integer> entityIds = new ConcurrentHashMap<>();
     private final AtomicInteger playerSounds = new AtomicInteger();
     private final AtomicInteger particles = new AtomicInteger();
+    private final AtomicInteger ownEntityId = new AtomicInteger(-1);
+    private final AtomicReference<GameMode> ownGameMode = new AtomicReference<>();
+    private final Map<UUID, GameMode> gameModes = new ConcurrentHashMap<>();
+    private final Set<Effect> effects = ConcurrentHashMap.newKeySet();
+    private final Set<Vector3i> blockEvents = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger openContainer = new AtomicInteger(-1);
+    private final AtomicReference<Vector3d> position = new AtomicReference<>();
+    private final AtomicInteger sequence = new AtomicInteger();
     private final Map<Integer, CompletableFuture<List<String>>> pendingSuggestions = new ConcurrentHashMap<>();
 
     private TestClient(@NotNull String name, int port) {
@@ -100,14 +126,34 @@ final class TestClient implements AutoCloseable {
 
     private void receive(@NotNull Packet packet) {
         switch (packet) {
-            case ClientboundLoginPacket _ -> this.inGame.countDown();
-            case ClientboundPlayerPositionPacket position -> this.session.send(new ServerboundAcceptTeleportationPacket(
+            case ClientboundLoginPacket login -> {
+                this.ownEntityId.set(login.getEntityId());
+                this.ownGameMode.set(login.getCommonPlayerSpawnInfo().getGameMode());
+                this.inGame.countDown();
+            }
+            case ClientboundGameEventPacket event when event.getNotification() == GameEvent.CHANGE_GAME_MODE ->
+                    this.ownGameMode.set((GameMode) event.getValue());
+            case ClientboundUpdateMobEffectPacket effect when effect.getEntityId() == this.ownEntityId.get() ->
+                    this.effects.add(effect.getEffect());
+            case ClientboundRemoveMobEffectPacket effect when effect.getEntityId() == this.ownEntityId.get() ->
+                    this.effects.remove(effect.getEffect());
+            case ClientboundBlockEventPacket block -> this.blockEvents.add(block.getPosition());
+            case ClientboundOpenScreenPacket screen -> this.openContainer.set(screen.getContainerId());
+            case ClientboundPlayerPositionPacket position -> {
+                this.position.set(position.getPosition());
+                this.session.send(new ServerboundAcceptTeleportationPacket(
                     position.getId(), position.getPosition().getX(), position.getPosition().getY(),
-                    position.getPosition().getZ(), position.getYRot(), position.getXRot()));
-            case ClientboundPlayerInfoUpdatePacket update when update.getActions().contains(PlayerListEntryAction.ADD_PLAYER) -> {
+                        position.getPosition().getZ(), position.getYRot(), position.getXRot()));
+            }
+            case ClientboundPlayerInfoUpdatePacket update -> {
                 for (PlayerListEntry entry : update.getEntries()) {
-                    this.tab.add(entry.getProfileId());
-                    this.everTold.add(entry.getProfileId());
+                    if (update.getActions().contains(PlayerListEntryAction.ADD_PLAYER)) {
+                        this.tab.add(entry.getProfileId());
+                        this.everTold.add(entry.getProfileId());
+                    }
+                    if (update.getActions().contains(PlayerListEntryAction.UPDATE_GAME_MODE) && entry.getGameMode() != null) {
+                        this.gameModes.put(entry.getProfileId(), entry.getGameMode());
+                    }
                 }
             }
             case ClientboundPlayerInfoRemovePacket remove -> this.tab.removeAll(remove.getProfileIds());
@@ -166,6 +212,61 @@ final class TestClient implements AutoCloseable {
     /** Whether the server ever sent this client a tab entry or entity for the other player. */
     boolean wasEverToldAbout(@NotNull UUID other) {
         return this.everTold.contains(other);
+    }
+
+    @NotNull GameMode ownGameMode() {
+        GameMode mode = this.ownGameMode.get();
+        if (mode == null) {
+            throw new IllegalStateException(this.name + " was never told its game mode");
+        }
+        return mode;
+    }
+
+    @Nullable GameMode gameModeOf(@NotNull TestClient other) {
+        return this.gameModes.get(other.id());
+    }
+
+    boolean hasEffect(@NotNull Effect effect) {
+        return this.effects.contains(effect);
+    }
+
+    boolean sawBlockEvent(int x, int y, int z) {
+        return this.blockEvents.contains(Vector3i.from(x, y, z));
+    }
+
+    boolean hasOpenScreen() {
+        return this.openContainer.get() >= 0;
+    }
+
+    @NotNull Vector3d position() {
+        Vector3d at = this.position.get();
+        if (at == null) {
+            throw new IllegalStateException(this.name + " was never told its position");
+        }
+        return at;
+    }
+
+    /** Two quick sneak presses and releases, as a player double-tapping shift. */
+    void doubleTapSneak() {
+        for (int tap = 0; tap < 2; tap++) {
+            this.session.send(new ServerboundPlayerInputPacket(false, false, false, false, false, true, false));
+            Await.pause(Duration.ofMillis(60));
+            this.session.send(new ServerboundPlayerInputPacket(false, false, false, false, false, false, false));
+            Await.pause(Duration.ofMillis(60));
+        }
+    }
+
+    /** Right-clicks the top face of a block, as a player opening a chest. */
+    void useBlock(int x, int y, int z) {
+        this.session.send(new ServerboundUseItemOnPacket(Vector3i.from(x, y, z), Direction.UP, Hand.MAIN_HAND,
+                0.5f, 1f, 0.5f, false, false, this.sequence.incrementAndGet()));
+    }
+
+    void closeScreen() {
+        int container = this.openContainer.getAndSet(-1);
+        if (container >= 0) {
+            this.session.send(new ServerboundContainerClosePacket(container));
+        }
     }
 
     boolean movedEntity(int entityId) {
