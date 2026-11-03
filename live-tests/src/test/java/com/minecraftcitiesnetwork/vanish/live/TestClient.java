@@ -26,6 +26,7 @@ import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
 import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntry;
 import org.geysermc.mcprotocollib.protocol.data.game.PlayerListEntryAction;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
+import org.geysermc.mcprotocollib.protocol.data.game.level.sound.SoundCategory;
 import org.geysermc.mcprotocollib.protocol.data.status.ServerStatusInfo;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
@@ -33,8 +34,12 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.Clientbound
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerInfoUpdatePacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundAddEntityPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundMoveEntityPosPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveEntitiesPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundPlayerPositionPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundLevelParticlesPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSoundPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.scoreboard.ClientboundSetPlayerTeamPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundAcceptTeleportationPacket;
@@ -55,6 +60,12 @@ final class TestClient implements AutoCloseable {
     private final Set<UUID> everTold = ConcurrentHashMap.newKeySet();
     private final List<String> chat = new CopyOnWriteArrayList<>();
     private final AtomicInteger nextTransaction = new AtomicInteger(1);
+    private final Set<Integer> movedEntities = ConcurrentHashMap.newKeySet();
+    private final Set<String> teamMembers = ConcurrentHashMap.newKeySet();
+    private final Set<String> anySuggestion = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Integer> entityIds = new ConcurrentHashMap<>();
+    private final AtomicInteger playerSounds = new AtomicInteger();
+    private final AtomicInteger particles = new AtomicInteger();
     private final Map<Integer, CompletableFuture<List<String>>> pendingSuggestions = new ConcurrentHashMap<>();
 
     private TestClient(@NotNull String name, int port) {
@@ -102,6 +113,7 @@ final class TestClient implements AutoCloseable {
             case ClientboundPlayerInfoRemovePacket remove -> this.tab.removeAll(remove.getProfileIds());
             case ClientboundAddEntityPacket add when add.getType() == EntityType.PLAYER -> {
                 this.playerEntities.put(add.getEntityId(), add.getUuid());
+                this.entityIds.put(add.getUuid(), add.getEntityId());
                 this.everTold.add(add.getUuid());
             }
             case ClientboundRemoveEntitiesPacket remove -> {
@@ -110,7 +122,12 @@ final class TestClient implements AutoCloseable {
                 }
             }
             case ClientboundSystemChatPacket message -> this.chat.add(PlainText.of(message.getContent()));
+            case ClientboundMoveEntityPosPacket move -> this.movedEntities.add(move.getEntityId());
+            case ClientboundSetPlayerTeamPacket team when team.getPlayers() != null -> this.teamMembers.addAll(Arrays.asList(team.getPlayers()));
+            case ClientboundSoundPacket sound when sound.getCategory() == SoundCategory.PLAYER -> this.playerSounds.incrementAndGet();
+            case ClientboundLevelParticlesPacket _ -> this.particles.incrementAndGet();
             case ClientboundCommandSuggestionsPacket answer -> {
+                this.anySuggestion.addAll(Arrays.asList(answer.getMatches()));
                 CompletableFuture<List<String>> pending = this.pendingSuggestions.remove(answer.getTransactionId());
                 if (pending != null) {
                     pending.complete(Arrays.asList(answer.getMatches()));
@@ -149,6 +166,34 @@ final class TestClient implements AutoCloseable {
     /** Whether the server ever sent this client a tab entry or entity for the other player. */
     boolean wasEverToldAbout(@NotNull UUID other) {
         return this.everTold.contains(other);
+    }
+
+    boolean movedEntity(int entityId) {
+        return this.movedEntities.contains(entityId);
+    }
+
+    int entityIdOf(@NotNull TestClient other) {
+        Integer id = this.entityIds.get(other.id());
+        if (id == null) {
+            throw new IllegalStateException(this.name + " was never sent " + other.name() + "'s entity");
+        }
+        return id;
+    }
+
+    boolean toldOfTeamMember(@NotNull String name) {
+        return this.teamMembers.contains(name);
+    }
+
+    int playerSounds() {
+        return this.playerSounds.get();
+    }
+
+    int particles() {
+        return this.particles.get();
+    }
+
+    boolean wasEverSuggested(@NotNull String text) {
+        return this.anySuggestion.contains(text);
     }
 
     void forget(@NotNull UUID other) {

@@ -133,6 +133,16 @@ final class LiveServer implements AutoCloseable {
         }
     }
 
+    /** The most recent log line containing {@code text}, or an empty string. */
+    @NotNull String lastLogged(@NotNull String text) {
+        for (int index = this.log.size() - 1; index >= 0; index--) {
+            if (this.log.get(index).contains(text)) {
+                return this.log.get(index);
+            }
+        }
+        return "";
+    }
+
     /** Lines that mention Vanish at WARN or ERROR, which a passing run must not have. */
     @NotNull List<String> vanishProblems() {
         return this.log.stream()
