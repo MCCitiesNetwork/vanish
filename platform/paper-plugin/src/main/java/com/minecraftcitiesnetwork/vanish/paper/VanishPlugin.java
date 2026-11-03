@@ -3,6 +3,8 @@ package com.minecraftcitiesnetwork.vanish.paper;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
+import com.minecraftcitiesnetwork.pluginInfrastructure.modules.ModuleLifecycleManager;
+import com.minecraftcitiesnetwork.pluginInfrastructure.modules.ModuleLoader;
 import com.minecraftcitiesnetwork.vanish.api.VanishApi;
 import com.minecraftcitiesnetwork.vanish.core.compat.PacketEventsVersion;
 import com.minecraftcitiesnetwork.vanish.core.join.PendingJoins;
@@ -42,6 +44,7 @@ import com.minecraftcitiesnetwork.vanish.paper.vanish.PlayerEffects;
 import com.minecraftcitiesnetwork.vanish.paper.vanish.VanishApiService;
 import com.minecraftcitiesnetwork.vanish.paper.vanish.VanishService;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Objects;
@@ -86,6 +89,7 @@ public final class VanishPlugin extends JavaPlugin {
     private @Nullable PacketListenerCommon packetListener;
     private @Nullable SilentChestListener silentChestListener;
     private @Nullable MessageTags messageTags;
+    private @Nullable ModuleLifecycleManager<VanishPlugin> modules;
 
     @Override
     public void onEnable() {
@@ -162,10 +166,29 @@ public final class VanishPlugin extends JavaPlugin {
         getServer().getServicesManager().register(VanishApi.class, new VanishApiService(this.vanishedPlayers,
                 this.checker, this.sessions, service, id -> getServer().getPlayer(id) != null, this.playerNames::get,
                 mainThread, getServer()::isPrimaryThread), this, ServicePriority.Normal);
+        startModules(dataFolder.resolve("modules"));
+    }
+
+    /** Last in enable: modules use the host interfaces, which are all ready by now. */
+    private void startModules(@NotNull Path moduleDir) {
+        try {
+            Files.createDirectories(moduleDir);
+            ModuleLifecycleManager<VanishPlugin> manager = new ModuleLifecycleManager<>(this, new ModuleLoader(moduleDir));
+            this.modules = manager;
+            manager.start();
+        } catch (IOException ex) {
+            // Vanish works without its modules; a broken modules folder must not disable it.
+            getLogger().log(Level.SEVERE, "Could not load modules from " + moduleDir + ".", ex);
+        }
     }
 
     @Override
     public void onDisable() {
+        // First: modules undo their hooks while everything they hooked into still works.
+        if (this.modules != null) {
+            this.modules.stop();
+            this.modules = null;
+        }
         if (this.packetListener != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(this.packetListener);
         }
