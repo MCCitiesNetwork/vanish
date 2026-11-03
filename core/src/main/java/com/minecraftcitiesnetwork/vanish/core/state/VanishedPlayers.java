@@ -43,6 +43,16 @@ public final class VanishedPlayers {
         this.online.remove(player);
     }
 
+    /** Whether any vanished player is online. Cheaper than {@link #onlineVanished()}: no copy. */
+    public boolean anyOnlineVanished() {
+        for (UUID player : this.vanished) {
+            if (this.online.contains(player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public @NotNull Set<UUID> onlineVanished() {
         Set<UUID> result = new HashSet<>();
         for (UUID player : this.vanished) {

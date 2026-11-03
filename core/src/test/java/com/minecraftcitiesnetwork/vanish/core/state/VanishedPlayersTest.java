@@ -45,4 +45,15 @@ class VanishedPlayersTest {
         players.setVanished(ALEX, true);
         Assertions.assertThrows(UnsupportedOperationException.class, () -> players.all().add(SAM));
     }
+
+    @Test
+    void anyOnlineVanishedNeedsAPlayerWhoIsBoth() {
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(ALEX, true);
+        Assertions.assertFalse(players.anyOnlineVanished());
+        players.markOnline(SAM);
+        Assertions.assertFalse(players.anyOnlineVanished());
+        players.markOnline(ALEX);
+        Assertions.assertTrue(players.anyOnlineVanished());
+    }
 }
