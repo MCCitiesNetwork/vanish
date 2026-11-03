@@ -16,10 +16,15 @@ cloud = "2.0.1"
 packetevents = "2.14.0"
 mcprotocollib = "26.3-2"
 slf4j = "2.0.9"
+placeholderapi = "2.12.3"
+vault = "1.7.1"
+namebook = "1.0.1-SNAPSHOT"
 paper-server-url = "https://fill-data.papermc.io/v1/objects/989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6/paper-26.3-238.jar"
 paper-server-sha256 = "989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6"
 packetevents-plugin-url = "https://cdn.modrinth.com/data/HYKaKraK/versions/m78nFxYg/packetevents-spigot-2.14.0.jar"
 packetevents-plugin-sha512 = "18a942cb55f64783a63b28deea2cebbbe782e5d6a1089f6700430e183bfbce0a45398a640ed0dff4361b55190dcf47017f2ca7788f4a5c8c9efad1f549a63fe3"
+placeholderapi-plugin-url = "https://cdn.modrinth.com/data/lKEzGugV/versions/pIvQcXW8/PlaceholderAPI-2.12.3.jar"
+placeholderapi-plugin-sha512 = "f048d55b633fd816c08e2e4472bd54a75fc4d13534682e6e7745408253d2f393706efdc389d12ca2cf28d4dc035a9afdda3eed9ecde51c7e332831391d9b6479"
 
 [libraries]
 shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
@@ -33,6 +38,9 @@ cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloud" }
 packetevents-spigot = { module = "com.github.retrooper:packetevents-spigot", version.ref = "packetevents" }
 mcprotocollib = { module = "org.geysermc.mcprotocollib:protocol", version.ref = "mcprotocollib" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
+vault-api = { module = "com.github.MilkBowl:VaultAPI", version.ref = "vault" }
+namebook-api = { module = "com.minecraftcitiesnetwork:namebook-api", version.ref = "namebook" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

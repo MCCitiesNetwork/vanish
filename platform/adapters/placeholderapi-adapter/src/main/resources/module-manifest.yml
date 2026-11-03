@@ -1,0 +1,5 @@
+module-name: placeholderapi-adapter
+entry-class: com.minecraftcitiesnetwork.vanish.adapter.placeholderapi.PlaceholderApiModule
+author: Technofied
+expected-plugin-class: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
+reloadable: false

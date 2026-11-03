@@ -28,6 +28,16 @@ repositories {
         name = "codemc-releases"
         url = uri("https://repo.codemc.io/repository/maven-releases/")
     }
+    maven {
+        name = "extendedclip"
+        url = uri("https://repo.extendedclip.com/releases/")
+        content { includeGroup("me.clip") }
+    }
+    maven {
+        name = "jitpack"
+        url = uri("https://jitpack.io")
+        content { includeGroup("com.github.MilkBowl") }
+    }
 }
 
 dependencies {
