@@ -13,6 +13,7 @@ mybatis = "3.5.19"
 sqlite-jdbc = "3.46.1.0"
 packetevents-modrinth = "2.14.0+spigot"
 cloud = "2.0.1"
+packetevents = "2.14.0"
 mcprotocollib = "26.3-2"
 slf4j = "2.0.9"
 paper-server-url = "https://fill-data.papermc.io/v1/objects/989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6/paper-26.3-238.jar"
@@ -29,6 +30,7 @@ plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastruc
 mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 cloud-paper = { module = "org.incendo:cloud-paper", version.ref = "cloud" }
+packetevents-spigot = { module = "com.github.retrooper:packetevents-spigot", version.ref = "packetevents" }
 mcprotocollib = { module = "org.geysermc.mcprotocollib:protocol", version.ref = "mcprotocollib" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }

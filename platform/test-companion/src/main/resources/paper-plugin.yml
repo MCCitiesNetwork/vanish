@@ -1,0 +1,8 @@
+name: VanishTestCompanion
+version: "${version}"
+main: com.minecraftcitiesnetwork.vanish.companion.CompanionPlugin
+api-version: "26.3"
+description: Test-only helpers for Vanish's live tests. Never install on a real server.
+dependencies:
+  server:
+    packetevents: { load: BEFORE, required: true, join-classpath: true }

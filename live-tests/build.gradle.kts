@@ -54,6 +54,7 @@ val downloadPacketEvents by tasks.registering(DownloadFile::class) {
     destination.set(layout.buildDirectory.file("downloads/packetevents.jar"))
 }
 
+val companionJar = project(":platform:test-companion").layout.buildDirectory.file("libs/test-companion-${project.version}.jar")
 val vanishJar = project(":platform:paper-plugin").layout.buildDirectory.file("libs/vanish-paper-${project.version}.jar")
 
 // Live tests start a real Paper server, so they never run as part of test, check or build.
@@ -67,11 +68,12 @@ val liveTest by tasks.registering(Test::class) {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform()
-    dependsOn(downloadPaper, downloadPacketEvents, ":platform:paper-plugin:shadowJar")
+    dependsOn(downloadPaper, downloadPacketEvents, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
     systemProperty("vanish.live.paperJar", downloadPaper.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.plugins", listOf(
         downloadPacketEvents.get().destination.get().asFile.absolutePath,
         vanishJar.get().asFile.absolutePath,
+        companionJar.get().asFile.absolutePath,
     ).joinToString(File.pathSeparator))
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)

@@ -15,6 +15,8 @@ dependencies {
     api(projects.api)
     implementation(projects.core)
     compileOnlyApi(libs.paper.api)
+    // PacketEvents is a separate plugin on the server, so it is never shaded.
+    compileOnly(libs.packetevents.spigot)
     implementation(libs.configurate.yaml)
     implementation(libs.plugin.infrastructure)
     implementation(libs.mybatis)

@@ -24,6 +24,10 @@ repositories {
         name = "minecraftcitiesnetwork-snapshots"
         url = uri("https://maven.minecraftcitiesnetwork.com/snapshots")
     }
+    maven {
+        name = "codemc-releases"
+        url = uri("https://repo.codemc.io/repository/maven-releases/")
+    }
 }
 
 dependencies {
