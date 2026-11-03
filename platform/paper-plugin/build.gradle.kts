@@ -18,7 +18,10 @@ dependencies {
     implementation(libs.configurate.yaml)
     implementation(libs.plugin.infrastructure)
     implementation(libs.mybatis)
-    implementation(libs.sqlite.jdbc)
+    // Paper provides SLF4J to plugins (and paper-api brings it to tests), so it is not shaded.
+    implementation(libs.sqlite.jdbc) {
+        exclude(group = "org.slf4j")
+    }
     // compileOnly is not on the test runtime classpath; a test touching Adventure or Bukkit
     // types fails at discovery without this.
     testRuntimeOnly(libs.paper.api)
@@ -27,6 +30,11 @@ dependencies {
 tasks {
     build {
         dependsOn(shadowJar)
+    }
+
+    test {
+        // sqlite-jdbc loads a native library; Java 25 warns unless native access is granted.
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
     }
 
     jar {

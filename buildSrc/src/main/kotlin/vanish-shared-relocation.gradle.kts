@@ -10,6 +10,8 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
     listOf(
         "com.minecraftcitiesnetwork.pluginInfrastructure",
         "org.spongepowered",
+        // Configurate depends on it, and so does Paper's Adventure: an unrelocated copy can clash.
+        "net.kyori.option",
         "io.leangen.geantyref",
         "org.yaml",
         "org.apache.ibatis",

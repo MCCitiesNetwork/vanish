@@ -38,6 +38,7 @@ Three small decisions made while planning. They are noted here so the spec can b
 ## Changes made while building
 
 - **Task 9:** `MessageKeysTest` found that YAML reads the keys `on` and `off` as booleans. `vanish.on`, `vanish.off`, `pickups.on` and `pickups.off` became `vanish.vanished`, `vanish.visible`, `pickups.enabled` and `pickups.disabled`. `MessageContainer` also drops empty values, so `integration.placeholder-suffix` defaults to `<reset>`. The code blocks below show the original names; the repository holds the final ones.
+- **Task 10:** the shaded jar held two unrelocated libraries. `net.kyori.option` (from Configurate, also used by Paper's Adventure) was added to `vanish-shared-relocation`. `org.slf4j` (from sqlite-jdbc) is excluded, because Paper provides it. The test JVM gets `--enable-native-access=ALL-UNNAMED`, because sqlite-jdbc loads a native library and Java 25 warns otherwise.
 
 ## Versions
 
