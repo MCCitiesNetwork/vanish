@@ -1,0 +1,5 @@
+top: 1
+section:
+  inner: true
+  nested:
+    deep: text
