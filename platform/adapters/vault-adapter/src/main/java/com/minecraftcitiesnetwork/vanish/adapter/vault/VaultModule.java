@@ -24,9 +24,7 @@ public final class VaultModule extends SimplePluginModule<VanishPlugin> {
         }
         try {
             this.unregister = VaultBinding.register(plugin);
-            if (this.unregister != null) {
-                plugin.getLogger().info("Hooked into Vault.");
-            }
+            plugin.getLogger().info("Hooked into Vault.");
         } catch (LinkageError error) {
             plugin.getLogger().log(Level.SEVERE, "Vault is enabled but its classes are not reachable.", error);
         }

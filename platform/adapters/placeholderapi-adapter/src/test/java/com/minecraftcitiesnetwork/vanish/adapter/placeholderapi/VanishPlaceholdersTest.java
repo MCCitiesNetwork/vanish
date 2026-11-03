@@ -6,8 +6,13 @@ import org.junit.jupiter.api.Test;
 
 class VanishPlaceholdersTest {
 
+    private record Facts(boolean vanished, Integer useLevel, Integer seeLevel, List<String> visibleVanishedNames,
+                         int visibleOnlineCount, String yes, String no, String prefix, String suffix)
+            implements PlaceholderFacts {
+    }
+
     private static PlaceholderFacts facts(boolean vanished) {
-        return new PlaceholderFacts(vanished, 3, 4, List.of("Alex", "Sam"), 7, "Yes", "No", "[V] ", "");
+        return new Facts(vanished, 3, 4, List.of("Alex", "Sam"), 7, "Yes", "No", "[V] ", "");
     }
 
     @Test
@@ -35,7 +40,7 @@ class VanishPlaceholdersTest {
 
     @Test
     void levelsAreBlankForAnOfflinePlayer() {
-        PlaceholderFacts offline = new PlaceholderFacts(false, null, null, List.of(), 0, "Yes", "No", "", "");
+        Facts offline = new Facts(false, null, null, List.of(), 0, "Yes", "No", "", "");
         Assertions.assertEquals("", VanishPlaceholders.resolve("uselevel", offline));
     }
 

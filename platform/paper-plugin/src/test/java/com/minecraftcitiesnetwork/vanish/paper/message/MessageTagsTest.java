@@ -1,6 +1,8 @@
 package com.minecraftcitiesnetwork.vanish.paper.message;
 
 import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -44,6 +46,21 @@ class MessageTagsTest {
         Assertions.assertEquals(1, tags.providerCount());
         tags.unregister("vault-adapter");
         Assertions.assertEquals(0, tags.providerCount());
+    }
+
+    @Test
+    void aModuleTagThatThrowsWhileParsingShowsNothingAndIsLoggedOnce() {
+        Logger logger = Logger.getLogger(MessageTagsTest.class.getName());
+        TagResolver broken = TagResolver.resolver("broken", (arguments, context) -> {
+            throw new IllegalStateException("the partner plugin failed");
+        });
+        Set<String> failed = ConcurrentHashMap.newKeySet();
+        TagResolver guarded = MessageTags.guarded("broken-adapter", broken, logger, failed);
+        String text = PlainTextComponentSerializer.plainText()
+                .serialize(MiniMessage.miniMessage().deserialize("before <broken> after", guarded));
+        // Unguarded, MiniMessage would show the raw "<broken>" and log nothing.
+        Assertions.assertEquals("before  after", text);
+        Assertions.assertEquals(Set.of("broken-adapter"), failed);
     }
 
     private static NamedTextColor findColour(Component component, String text) {

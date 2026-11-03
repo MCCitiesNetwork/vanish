@@ -15,11 +15,16 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.Context;
+import net.kyori.adventure.text.minimessage.ParsingException;
+import net.kyori.adventure.text.minimessage.tag.Tag;
+import net.kyori.adventure.text.minimessage.tag.resolver.ArgumentQueue;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Spec section 9's tags for a message about one player, plus every module's tags. */
 public final class MessageTags implements MessageTagRegistry {
@@ -63,14 +68,47 @@ public final class MessageTags implements MessageTagRegistry {
         resolvers.add(builtIn(stats));
         this.providers.forEach((owner, provider) -> {
             try {
-                resolvers.add(provider.apply(subject));
+                resolvers.add(guarded(owner, provider.apply(subject), this.logger, this.failedProviders));
             } catch (RuntimeException | LinkageError ex) {
-                if (this.failedProviders.add(owner)) {
-                    this.logger.log(Level.WARNING, owner + "'s message tags failed and are left out; further errors are not logged.", ex);
-                }
+                logOnce(owner, ex, this.logger, this.failedProviders);
             }
         });
         return TagResolver.resolver(resolvers);
+    }
+
+    /**
+     * A module's tags may call into its partner plugin while the message is parsed. MiniMessage would
+     * swallow a failure there and show the raw tag; this shows nothing instead and logs the failure once.
+     */
+    static @NotNull TagResolver guarded(@NotNull String owner, @NotNull TagResolver resolver, @NotNull Logger logger,
+                                        @NotNull Set<String> failed) {
+        return new TagResolver() {
+            @Override
+            public @Nullable Tag resolve(@NotNull String name, @NotNull ArgumentQueue arguments, @NotNull Context context)
+                    throws ParsingException {
+                try {
+                    return resolver.resolve(name, arguments, context);
+                } catch (ParsingException ex) {
+                    // Bad arguments in the operator's message; MiniMessage reports these itself.
+                    throw ex;
+                } catch (RuntimeException | LinkageError ex) {
+                    logOnce(owner, ex, logger, failed);
+                    return Tag.selfClosingInserting(Component.empty());
+                }
+            }
+
+            @Override
+            public boolean has(@NotNull String name) {
+                return resolver.has(name);
+            }
+        };
+    }
+
+    private static void logOnce(@NotNull String owner, @NotNull Throwable error, @NotNull Logger logger,
+                                @NotNull Set<String> failed) {
+        if (failed.add(owner)) {
+            logger.log(Level.WARNING, owner + "'s message tags failed and show nothing; further errors are not logged.", error);
+        }
     }
 
     public static @NotNull TagResolver builtIn(@NotNull SubjectStats stats) {
