@@ -54,6 +54,14 @@ val downloadPacketEvents by tasks.registering(DownloadFile::class) {
     destination.set(layout.buildDirectory.file("downloads/packetevents.jar"))
 }
 
+// Installed only by the tests that need it, through LiveServer.Setup.plugins.
+val downloadPlaceholderApi by tasks.registering(DownloadFile::class) {
+    url.set(libs.versions.placeholderapi.plugin.url)
+    algorithm.set("SHA-512")
+    checksum.set(libs.versions.placeholderapi.plugin.sha512)
+    destination.set(layout.buildDirectory.file("downloads/placeholderapi.jar"))
+}
+
 val companionJar = project(":platform:test-companion").layout.buildDirectory.file("libs/test-companion-${project.version}.jar")
 val vanishJar = project(":platform:paper-plugin").layout.buildDirectory.file("libs/vanish-paper-${project.version}.jar")
 
@@ -70,13 +78,14 @@ val liveTest by tasks.registering(Test::class) {
     useJUnitPlatform()
     // MCProtocolLib's Netty loads a native library.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    dependsOn(downloadPaper, downloadPacketEvents, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
+    dependsOn(downloadPaper, downloadPacketEvents, downloadPlaceholderApi, ":platform:paper-plugin:shadowJar", ":platform:test-companion:jar")
     systemProperty("vanish.live.paperJar", downloadPaper.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.plugins", listOf(
         downloadPacketEvents.get().destination.get().asFile.absolutePath,
         vanishJar.get().asFile.absolutePath,
         companionJar.get().asFile.absolutePath,
     ).joinToString(File.pathSeparator))
+    systemProperty("vanish.live.placeholderapi", downloadPlaceholderApi.get().destination.get().asFile.absolutePath)
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)
     systemProperty("vanish.live.messages",
