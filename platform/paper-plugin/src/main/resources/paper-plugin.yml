@@ -1,0 +1,20 @@
+name: Vanish
+version: "${version}"
+main: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
+api-version: "26.3"
+authors: [ Technofied ]
+description: Makes staff undetectable to ordinary players.
+dependencies:
+  server:
+    packetevents: { load: BEFORE, required: true, join-classpath: true }
+    Essentials: { load: BEFORE, required: false, join-classpath: true }
+    LibsDisguises: { load: BEFORE, required: false, join-classpath: true }
+    DiscordSRV: { load: BEFORE, required: false, join-classpath: true }
+    OpenInv: { load: BEFORE, required: false, join-classpath: true }
+    PlaceholderAPI: { load: BEFORE, required: false, join-classpath: true }
+    Vault: { load: BEFORE, required: false, join-classpath: true }
+    Namebook: { load: BEFORE, required: false, join-classpath: true }
+
+# Every permission is declared here with a description and a default. Plan 2 adds them with the
+# commands that check them.
+permissions: {}

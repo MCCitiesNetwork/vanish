@@ -1,0 +1,29 @@
+[versions]
+java = "25"
+minecraft = "26.3"
+paper-api = "26.3.build.+"
+annotations = "26.0.2-1"
+configurate = "4.2.0"
+junit = "5.11.4"
+checkstyle = "14.4.0"
+shadow = "9.3.1"
+run-paper = "3.0.2"
+plugin-infrastructure = "1.0.0-SNAPSHOT"
+mybatis = "3.5.19"
+sqlite-jdbc = "3.46.1.0"
+packetevents-modrinth = "2.14.0+spigot"
+
+[libraries]
+shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
+annotations = { module = "org.jetbrains:annotations", version.ref = "annotations" }
+configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
+plugin-infrastructure = { module = "com.minecraftcitiesnetwork:plugin-infrastructure", version.ref = "plugin-infrastructure" }
+mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
