@@ -1,0 +1,5 @@
+module-name: essentials-adapter
+entry-class: com.minecraftcitiesnetwork.vanish.adapter.essentials.EssentialsModule
+author: Technofied
+expected-plugin-class: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
+reloadable: false

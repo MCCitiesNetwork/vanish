@@ -36,7 +36,25 @@ repositories {
     maven {
         name = "jitpack"
         url = uri("https://jitpack.io")
-        content { includeGroup("com.github.MilkBowl") }
+        content {
+            includeGroup("com.github.MilkBowl")
+            includeGroup("com.github.Jikoo")
+        }
+    }
+    maven {
+        name = "essentialsx"
+        url = uri("https://repo.essentialsx.net/releases/")
+        content { includeGroup("net.essentialsx") }
+    }
+    maven {
+        name = "libsdisguises"
+        url = uri("https://mvn.lib.co.nz/public/")
+        content { includeGroup("me.libraryaddict.disguises") }
+    }
+    maven {
+        name = "discordsrv"
+        url = uri("https://nexus.scarsz.me/content/groups/public/")
+        content { includeGroup("com.discordsrv") }
     }
 }
 
