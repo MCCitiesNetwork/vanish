@@ -10,6 +10,7 @@ Follows `paper-plugin-playbook`.
 - `./gradlew build`: everything, Checkstyle included
 - `./gradlew test`: every module's tests
 - `./gradlew :platform:paper-plugin:runServer`: Paper 26.3 test server with PacketEvents
+- `./gradlew :live-tests:liveTest`: live tests against a real Paper 26.3 server with real 26.3 clients (MCProtocolLib). Never part of `build`; about a minute
 
 Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 
@@ -20,6 +21,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `api` | `VanishApi` and events. Depends on Paper |
 | `core` | Rules with no Paper dependency |
 | `platform:paper-plugin` | The plugin. Jar: `vanish-paper-<version>.jar` |
+| `live-tests` | `LiveServer` (a real Paper server), `TestClient` (a real 26.3 client), and the live tests |
 
 ## Layout in platform:paper-plugin
 
@@ -62,3 +64,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - Every change to who sees whom goes through `VanishService`: registry first, then `hidePlayer`, because `hidePlayer` queues packets a network thread may send later.
 - Code off the main thread (configuration threads, packet filters, suggestion events) reads only `VanishedPlayers`, `Sessions`, `VisibilityRegistry` and `VisibilityChecker`, never Bukkit state.
 - Paper deprecates the metadata API. The `vanished` metadata is kept on purpose for other plugins, under `@SuppressWarnings("deprecation")`.
+- Minecraft 26.3 turns the whitelist on by default. Any test server sets `white-list=false`.
+- Live tests wipe `plugins/Vanish` on every server start, and share one server per test class, so each test uses its own player names.
+- A new vanish behaviour needs a live test, and the test must be seen failing once with the behaviour removed. J2 and the other join tests cover different code paths in `VanishService`.
+- Cloud's `greedyFlagYieldingStringParser` reports an empty value when a flag follows straight on. Treat blank as absent.

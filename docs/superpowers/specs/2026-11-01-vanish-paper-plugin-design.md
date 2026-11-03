@@ -37,7 +37,7 @@ This project follows `paper-plugin-playbook`:
 | Commands and permissions | `commands` |
 | Storage work, scheduling | `threading` |
 | Optional integrations | `modules` |
-| Tests | `testing`, `live-server-testing` |
+| Tests | `testing`; live tests use MCProtocolLib rather than the playbook's plugwright (section 11) |
 | Versioning and publishing | `release` |
 
 ### Out of scope
@@ -68,7 +68,8 @@ vanish/
       placeholderapi-adapter/
       vault-adapter/
       namebook-adapter/
-    test-companion/          Test-only plugin, never shipped
+  live-tests/                Live-server tests with real 26.3 clients, never part of build
+    test-companion/          Test-only plugin with a Cloud test command for T1, never shipped
 ```
 
 `platform:paper-plugin` depends on `core` and `api`. `core` does not depend on `api`, because `api` exposes Paper to anything that depends on it.
@@ -567,7 +568,7 @@ Vault and PlaceholderAPI values may hold legacy colour codes, so adapters conver
 
 | Group | Keys |
 |---|---|
-| `common` | `invalid-usage`, `no-permission`, `players-only`, `player-not-found`, `storage-error`, `reload-success`, `reload-failed` |
+| `common` | `invalid-usage`, `no-permission`, `players-only`, `player-not-found`, `storage-error`, `reload-success`, `reload-failed`, `internal-error` |
 | `vanish` | `vanished`, `on-by-other`, `visible`, `off-by-other`, `other-on`, `other-off`, `already-vanished`, `not-vanished`, `already-invisible`, `already-visible`, `cannot-toggle`, `applied-silent`, `reminder`, `action-bar`, `switched-gamemode` |
 | `broadcast` | `vanish`, `reappear`, `vanish-staff`, `reappear-staff`, `silent-join-staff`, `silent-quit-staff` |
 | `level` | `layers-disabled`, `invalid`, `denied`, `changed` |
@@ -675,9 +676,11 @@ JUnit 5 with fakes and seams, under `src/test/java`. MockBukkit is not used.
 
 ### Live-server tests
 
-Run with plugwright (`./gradlew plugwrightTest`), never wired into `build`. Specs live in `src/test/e2e/tests/` and use bots. The test server needs PacketEvents.
+JUnit tests in the `live-tests` module, run with `./gradlew :live-tests:liveTest` and never wired into `build`. Each test class starts a real Paper 26.3 server (build 238, checksum-verified) with PacketEvents and the built Vanish jar, then connects MCProtocolLib clients that speak protocol 777 natively. A client records every tab entry and player entity the server sends it, so a test can prove a packet never arrived, not only that something is invisible.
 
-Plugwright only sees what a player sees, so `platform:test-companion` provides two things: a recorder for packets sent to a bot, read through debug commands, and a Cloud test command for T1. It is never shipped.
+**Why not plugwright:** its mineflayer bots cannot join 26.3. mineflayer's protocol data stops at 26.1, and through ViaVersion 5.12.2 the bots were kicked for invalid movement packets. MCProtocolLib has supported 26.3 since 2026-10-14. Revisit plugwright when mineflayer supports the server's version.
+
+`platform:test-companion` is a test-only plugin, never shipped, that provides the Cloud test command T1 needs.
 
 | ID | Check |
 |---|---|
@@ -801,4 +804,4 @@ debug: false
 | A filter clash with another plugin needs a new build, since filters have no switches | Switches would allow accidental leaks | If clashes become common |
 | New Minecraft versions may add packet types the filters do not know | Cannot be anticipated, so filters are reviewed on each version bump | Each Minecraft update |
 | `plugin-infrastructure` is only published as `1.0.0-SNAPSHOT`, so builds are not fully reproducible | It is the only published version | When a release is published |
-| Cloud Minecraft 2.0.1 and plugwright have not been tried on Paper 26.3 here | Checked by the first scaffold build and test T1 | When building the scaffold |
+| Live tests depend on MCProtocolLib keeping up with new Minecraft versions | It has so far, because Geyser depends on it | Each Minecraft update |
