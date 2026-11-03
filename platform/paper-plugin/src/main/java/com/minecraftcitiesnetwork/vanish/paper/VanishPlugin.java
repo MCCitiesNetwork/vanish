@@ -28,6 +28,9 @@ import com.minecraftcitiesnetwork.vanish.paper.names.ServerCachePlayerNames;
 import com.minecraftcitiesnetwork.vanish.paper.permission.LevelPermissions;
 import com.minecraftcitiesnetwork.vanish.paper.reload.ReloadService;
 import com.minecraftcitiesnetwork.vanish.paper.settings.LayerSettings;
+import com.minecraftcitiesnetwork.vanish.paper.spy.SilentChestController;
+import com.minecraftcitiesnetwork.vanish.paper.spy.SilentChestListener;
+import com.minecraftcitiesnetwork.vanish.paper.spy.SpyTools;
 import com.minecraftcitiesnetwork.vanish.paper.settings.SettingsLoader;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateRepository;
@@ -80,6 +83,7 @@ public final class VanishPlugin extends JavaPlugin {
     private @Nullable ReloadService reloadService;
     private @Nullable LevelPermissions levelPermissions;
     private @Nullable PacketListenerCommon packetListener;
+    private @Nullable SilentChestListener silentChestListener;
 
     @Override
     public void onEnable() {
@@ -149,6 +153,7 @@ public final class VanishPlugin extends JavaPlugin {
         VanishCommands.register(this);
         Features.register(this);
         this.packetListener = Packets.register(this);
+        this.silentChestListener = SpyTools.register(this);
 
         getServer().getServicesManager().register(VanishApi.class, new VanishApiService(this.vanishedPlayers,
                 this.checker, this.sessions, service, id -> getServer().getPlayer(id) != null, this.playerNames::get,
@@ -161,6 +166,10 @@ public final class VanishPlugin extends JavaPlugin {
             PacketEvents.getAPI().getEventManager().unregisterListener(this.packetListener);
         }
         getServer().getServicesManager().unregisterAll(this);
+        if (this.silentChestListener != null) {
+            // Nobody may be left in spectator by a silent chest.
+            this.silentChestListener.restoreAll();
+        }
         if (this.vanishService != null) {
             this.vanishService.revealAllForShutdown();
         }
@@ -228,6 +237,11 @@ public final class VanishPlugin extends JavaPlugin {
 
     public @NotNull VanishedPlayers vanishedPlayers() {
         return this.vanishedPlayers;
+    }
+
+    /** The host interface a module uses to take over silent chests. */
+    public @NotNull SilentChestController silentChests() {
+        return Objects.requireNonNull(this.silentChestListener, "Vanish is not enabled");
     }
 
     public @NotNull SilentChestSessions silentChestSessions() {
