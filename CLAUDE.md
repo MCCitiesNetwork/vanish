@@ -22,6 +22,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `core` | Rules with no Paper dependency |
 | `platform:paper-plugin` | The plugin. Jar: `vanish-paper-<version>.jar` |
 | `platform:test-companion` | Test-only plugin with `/vtest`, which sends crafted packets around Paper for the packet live tests. Never shipped |
+| `platform:adapters:*` | One module jar per partner plugin (`placeholderapi-adapter`, `vault-adapter`, `namebook-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
 | `live-tests` | `LiveServer` (a real Paper server), `TestClient` (a real 26.3 client), and the live tests |
 
 ## Layout in platform:paper-plugin
@@ -30,7 +31,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 |---|---|
 | `config` | Loading operator files: bundled copy, `defaults/` mirror, missing-key warning |
 | `settings` | `VanishSettings` records and `SettingsLoader` for `settings.yml` |
-| `message` | `MessageKeys` and `MessagesLoader` for `messages.yml` |
+| `message` | `MessageKeys`, `MessagesLoader` for `messages.yml`, and `MessageTags` (spec section 9's tags, plus the `MessageTagRegistry` modules add tags through) |
 | `storage` | SQLite: `VanishStateRepository`, mapper, migrator. Migrations in `src/main/resources/sql/migrations/` |
 | `names` | `PlayerNames` and the server-cache default |
 | `vanish` | `VanishService` (the only code that changes vanish state), `VanishSteps` and its server implementation `BukkitVanishSteps`, `PlayerEffects`, `VanishApiService` |
@@ -77,3 +78,8 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - Every packet filter needs a live test that sends its packet through `/vtest` with a visible player as control, and that fails when the filter is disabled.
 - A silent chest is ended on `PlayerShowEvent`, before the reappear sequence, so its game-mode and flight rules see the player's real mode.
 - The live-test client sends `ServerboundPlayerLoadedPacket`; without it the server ignores the client's interactions for its first seconds.
+- A message about an online player passes `messageTags().forSubject(player)`, not `MessageContainer.value("player", ...)`; only an offline player gets the plain name. `forSubject` runs on the main thread.
+- An adapter's entry class, and its fields, name no partner-plugin type: the binding class does, and returns a `Runnable` that undoes everything. A field typed as a partner class can make the JVM load it with the entry class.
+- Modules start last in `onEnable` and stop first in `onDisable`. The host interfaces they use are `messageTags()`, `playerNames()` and `silentChests()`.
+- PlaceholderAPI asks for placeholders from any thread, so `%vanish_*%` reads only thread-safe state, and works out only what the asked placeholder needs.
+- Live tests install every adapter module. `LiveServer.Setup` replaces lines in `settings.yml` and `messages.yml` and installs extra plugins, such as the downloaded PlaceholderAPI.

@@ -162,8 +162,8 @@ Each integration ships as a separate jar in `plugins/Vanish/modules/`, loaded by
 
 **Every adapter:**
 
-- Has an entry class `XModule extends SimplePluginModule<VanishPlugin>`, with no reference to the other plugin's types.
-- Keeps those types in one binding class, guarded by `isPluginEnabled` and `catch (LinkageError)`.
+- Has an entry class `XModule extends SimplePluginModule<VanishPlugin>`, with no reference to the other plugin's types, in its code or its fields.
+- Keeps those types in one binding class, guarded by `isPluginEnabled` and `catch (LinkageError)`. The binding returns a `Runnable` that undoes everything it registered.
 - Does its fallible work first and registers last in `initialize`. `shutdown` undoes every registration.
 - Has `reloadable: false`, because no adapter has its own config.
 - Applies `paper-adapter` and ships its shadow jar, so references match the host's relocation.
@@ -185,8 +185,8 @@ reloadable: false
 | `libsdisguises-adapter` | Cancels `DisguiseEvent` while vanished (`integration.disguise-denied-vanished`), and cancels `PlayerHideEvent` while disguised (`integration.vanish-denied-disguised`) |
 | `discordsrv-adapter` | After a non-silent vanish or reappear, sends leave or join messages (`integration.discord-fake-quit`, `integration.discord-fake-join`) if broadcasts are on |
 | `openinv-adapter` | Turns on OpenInv silent-container status for players with `vanish.silentchest`, on vanish and on join while vanished. Restores it on reappear and quit, unless it was already on. Turns off the core silent chest feature through `SilentChestController` |
-| `placeholderapi-adapter` | Registers the `<papi:name>` tag. Registers `%vanish_*%`: `isvanished` (aliases `isinvisible`, `vanished`, `invisible`), `vanishprefix`, `vanishsuffix`, `vanishedplayers`, `playercount`, `uselevel`, `seelevel`. Yes, no, prefix and suffix text comes from `integration.placeholder-*`. `vanishedplayers` respects `hide-invisible-in-commands` |
-| `vault-adapter` | Registers `<vault_group>`, `<vault_prefix>` and `<vault_suffix>` tags. They are empty if the player is offline |
+| `placeholderapi-adapter` | Registers the `<papi:name>` tag. Registers `%vanish_*%`: `isvanished` (aliases `isinvisible`, `vanished`, `invisible`), `vanishprefix`, `vanishsuffix`, `vanishedplayers`, `playercount`, `uselevel`, `seelevel`. Yes, no, prefix and suffix text comes from `integration.placeholder-*`. `vanishedplayers` respects `hide-invisible-in-commands`. `playercount` counts the players the requesting player can see, or only visible players when there is none. PlaceholderAPI may ask from any thread, so answers read only thread-safe state, and each is worked out only when asked |
+| `vault-adapter` | Registers `<vault_group>`, `<vault_prefix>` and `<vault_suffix>` tags from Vault's chat provider, looked up for each message so a permissions plugin that registers late is still used. They are empty without a chat provider |
 | `namebook-adapter` | Replaces the host's `PlayerNames` with one backed by Namebook's `Namebook` service, found through `NamebookFinder`. Compiles against `com.minecraftcitiesnetwork:namebook-api` (`1.0.1-SNAPSHOT`) as `compileOnly`. Shutdown restores the default |
 
 If an adapter is installed without its plugin, it logs one INFO line and does nothing.
@@ -562,7 +562,9 @@ The event runs on Paper's tab-complete threads or the main thread, so the filter
 
 Ping is capped at 999999. Colours for ping: below 80 dark green, below 150 green, below 300 gold, below 600 red, otherwise dark red. Colours for TPS: above 19 dark green, above 15 green, above 12 gold, above 8 red, otherwise dark red.
 
-Vault and PlaceholderAPI values may hold legacy colour codes, so adapters convert them with `LegacyComponentSerializer` and insert them as components. They are never parsed as MiniMessage, because a player-chosen value could carry a click action.
+Vault and PlaceholderAPI values may hold legacy colour codes, so adapters convert them with `LegacyComponentSerializer` and insert them as components. They are never parsed as MiniMessage, because a player-chosen value could carry a click action. Vault values may use `&` codes; only an `&` followed by a code character is converted.
+
+Every message about an online player carries all of these tags for that player: broadcasts, staff notices, the player's own vanish messages, the reminder, the action bar, `/vanish` replies about an online target, and online rows of `/vanish list`. A message about an offline player fills only `<player>`. A module tag that fails while a message is parsed shows nothing, and its failure is logged once.
 
 ### Keys
 
