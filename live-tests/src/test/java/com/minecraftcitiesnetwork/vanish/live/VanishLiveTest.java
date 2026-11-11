@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class VanishLiveTest {
 
     private static final Duration SETTLE = Duration.ofSeconds(2);
-    private static final List<String> STAFF = List.of("V1Alex", "V1Staff", "V2Alex", "J1Alex", "J2Alex", "C1Staff", "C2Staff",
+    private static final List<String> STAFF = List.of("V1Alex", "V1Staff", "V2Alex", "V3Alex", "J1Alex", "J2Alex", "C1Staff", "C2Staff",
             "C3Alex", "C4Staff", "C5Staff");
 
     private static LiveServer server;
@@ -55,6 +55,21 @@ class VanishLiveTest {
             alex.command("vanish");
             Await.until("Pat sees Alex again", () -> pat.sees(alex));
             Await.until("Alex is told", () -> alex.received("You are visible again."));
+        }
+    }
+
+    /** A vanilla client crashed on removing Alex from the no-push team it was never told Alex had joined. */
+    @Test
+    void v1ReappearingSendsNoTeamRemovalAClientCannotApply() {
+        try (TestClient alex = join("V3Alex"); TestClient pat = join("V3Pat")) {
+            Await.until("Pat sees Alex", () -> pat.sees(alex));
+            alex.command("vanish");
+            Await.until("Pat sees nothing of Alex", () -> pat.seesNothingOf(alex));
+            alex.command("vanish");
+            Await.until("Pat sees Alex again", () -> pat.sees(alex));
+            Await.until("Alex is told", () -> alex.received("You are visible again."));
+            Await.pause(SETTLE);
+            Assertions.assertEquals(List.of(), pat.impossibleTeamRemovals(), "a vanilla client crashes on these team removals");
         }
     }
 

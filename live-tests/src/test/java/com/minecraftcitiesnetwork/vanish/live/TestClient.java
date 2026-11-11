@@ -84,6 +84,10 @@ final class TestClient implements AutoCloseable {
     private final AtomicInteger nextTransaction = new AtomicInteger(1);
     private final Set<Integer> movedEntities = ConcurrentHashMap.newKeySet();
     private final Set<String> teamMembers = ConcurrentHashMap.newKeySet();
+    /** Team name to members, kept the way a vanilla client keeps them. */
+    private final Map<String, Set<String>> teams = new ConcurrentHashMap<>();
+    /** {@code team:name} removals a vanilla client would crash on: the name was not in that team. */
+    private final List<String> impossibleTeamRemovals = new CopyOnWriteArrayList<>();
     private final Set<String> anySuggestion = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Integer> entityIds = new ConcurrentHashMap<>();
     private final AtomicInteger playerSounds = new AtomicInteger();
@@ -178,7 +182,7 @@ final class TestClient implements AutoCloseable {
             }
             case ClientboundSystemChatPacket message -> this.chat.add(PlainText.of(message.getContent()));
             case ClientboundMoveEntityPosPacket move -> this.movedEntities.add(move.getEntityId());
-            case ClientboundSetPlayerTeamPacket team when team.getPlayers() != null -> this.teamMembers.addAll(Arrays.asList(team.getPlayers()));
+            case ClientboundSetPlayerTeamPacket team -> track(team);
             case ClientboundSoundPacket sound when sound.getCategory() == SoundCategory.PLAYER -> this.playerSounds.incrementAndGet();
             case ClientboundLevelParticlesPacket _ -> this.particles.incrementAndGet();
             case ClientboundCommandSuggestionsPacket answer -> {
@@ -288,6 +292,40 @@ final class TestClient implements AutoCloseable {
             throw new IllegalStateException(this.name + " was never sent " + other.name() + "'s entity");
         }
         return id;
+    }
+
+    /** As the vanilla client does; it throws on removing a name from a team the name is not in. */
+    private void track(@NotNull ClientboundSetPlayerTeamPacket packet) {
+        List<String> players = packet.getPlayers() == null ? List.of() : Arrays.asList(packet.getPlayers());
+        this.teamMembers.addAll(players);
+        String team = packet.getTeamName();
+        switch (packet.getAction()) {
+            case CREATE -> joinTeam(team, players);
+            case REMOVE -> this.teams.remove(team);
+            case ADD_PLAYER -> joinTeam(team, players);
+            case REMOVE_PLAYER -> {
+                Set<String> members = this.teams.get(team);
+                for (String player : players) {
+                    if (members == null || !members.remove(player)) {
+                        this.impossibleTeamRemovals.add(team + ":" + player);
+                    }
+                }
+            }
+            case UPDATE -> {
+            }
+        }
+    }
+
+    private void joinTeam(@NotNull String team, @NotNull List<String> players) {
+        Set<String> members = this.teams.computeIfAbsent(team, key -> ConcurrentHashMap.newKeySet());
+        for (String player : players) {
+            this.teams.values().forEach(others -> others.remove(player));
+            members.add(player);
+        }
+    }
+
+    @NotNull List<String> impossibleTeamRemovals() {
+        return List.copyOf(this.impossibleTeamRemovals);
     }
 
     boolean toldOfTeamMember(@NotNull String name) {

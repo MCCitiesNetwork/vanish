@@ -1,9 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.core.packet;
 
 import java.util.Collection;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 
 /** Pure checks the packet filters share. */
@@ -19,10 +16,5 @@ public final class PacketRules {
             }
         }
         return false;
-    }
-
-    public static @NotNull List<String> withoutHiddenNames(@NotNull Collection<String> names,
-                                                           @NotNull Set<String> hiddenLowerCaseNames) {
-        return names.stream().filter(name -> !hiddenLowerCaseNames.contains(name.toLowerCase(Locale.ROOT))).toList();
     }
 }

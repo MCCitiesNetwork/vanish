@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.vanish.paper.packet;
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
 import java.util.List;
 import java.util.Map;
@@ -38,8 +39,10 @@ public final class PacketGate implements PacketListener {
 
     @Override
     public void onPacketSend(@NotNull PacketSendEvent event) {
-        // Marking matters even when nobody is hidden: every online player may be staff.
-        if (this.registry.nobodyHidden() && !this.anyVanishedOnline.getAsBoolean()) {
+        // Marking matters even when nobody is hidden: every online player may be staff. Withheld team
+        // entries outlive the hiding, so team packets alone still need the team filter then.
+        if (this.registry.nobodyHidden() && !this.anyVanishedOnline.getAsBoolean()
+                && (this.registry.withheldTeamEntries().isEmpty() || event.getPacketType() != PacketType.Play.Server.TEAMS)) {
             return;
         }
         UUID viewer = event.getUser().getUUID();

@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.core.visibility;
 
+import com.minecraftcitiesnetwork.vanish.core.packet.WithheldTeamEntries;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -22,6 +23,7 @@ public final class VisibilityRegistry {
     private final Map<UUID, String> lowerCaseNames = new ConcurrentHashMap<>();
     private final Map<Integer, UUID> playersByEntity = new ConcurrentHashMap<>();
     private final AtomicInteger hiddenPairs = new AtomicInteger();
+    private final WithheldTeamEntries withheldTeamEntries = new WithheldTeamEntries();
 
     public void hide(@NotNull UUID viewer, @NotNull UUID target, @NotNull String targetName) {
         this.lowerCaseNames.put(target, targetName.toLowerCase(Locale.ROOT));
@@ -63,6 +65,11 @@ public final class VisibilityRegistry {
         return this.hiddenPairs.get() == 0;
     }
 
+    /** Team entries the team filter kept from viewers; they outlive the hiding. */
+    public @NotNull WithheldTeamEntries withheldTeamEntries() {
+        return this.withheldTeamEntries;
+    }
+
     /** Removes a player who left, both as a viewer and as a hidden target. */
     public void forgetPlayer(@NotNull UUID player) {
         Set<UUID> asViewer = this.hiddenByViewer.remove(player);
@@ -75,6 +82,7 @@ public final class VisibilityRegistry {
             }
         }
         this.lowerCaseNames.remove(player);
+        this.withheldTeamEntries.forgetViewer(player);
     }
 
     /** Every hidden pair, viewer to targets. */
@@ -92,6 +100,7 @@ public final class VisibilityRegistry {
         this.hiddenByViewer.clear();
         this.lowerCaseNames.clear();
         this.hiddenPairs.set(0);
+        this.withheldTeamEntries.clear();
     }
 
     public void trackEntity(int entityId, @NotNull UUID player) {
