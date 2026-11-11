@@ -18,10 +18,7 @@ final class HiddenPositions {
                                       @NotNull UUID viewer) {
         List<Position> hidden = new ArrayList<>();
         for (UUID target : registry.hiddenFrom(viewer)) {
-            Position position = positions.of(target);
-            if (position != null) {
-                hidden.add(position);
-            }
+            positions.of(target).ifPresent(hidden::add);
         }
         return hidden;
     }

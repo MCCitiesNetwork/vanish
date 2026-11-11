@@ -89,9 +89,7 @@ public final class QuitListener implements Listener {
         later(SESSION_DELAY_TICKS, id, () -> this.sessions.remove(id));
         this.plugin.getServer().getScheduler().runTaskLater(this.plugin, () -> {
             // Only if the ID still maps to this player: entity IDs are not reused while the player is gone.
-            if (id.equals(this.registry.playerForEntity(entityId))) {
-                this.registry.untrackEntity(entityId);
-            }
+            this.registry.untrackEntity(entityId, id);
         }, ENTITY_DELAY_TICKS);
     }
 

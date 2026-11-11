@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.paper.packet.PositionListener;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -127,8 +128,10 @@ public final class SilentChestListener implements Listener, SilentChestControlle
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMove(@NotNull PlayerMoveEvent event) {
-        SilentChestState state = this.sessions.of(event.getPlayer().getUniqueId());
-        if (state != null && SilentChestSessions.movedTooFar(state.origin(), PositionListener.of(event.getTo()))) {
+        boolean movedTooFar = this.sessions.of(event.getPlayer().getUniqueId())
+                .map(state -> SilentChestSessions.movedTooFar(state.origin(), PositionListener.of(event.getTo())))
+                .orElse(false);
+        if (movedTooFar) {
             restore(event.getPlayer());
         }
     }
@@ -160,10 +163,11 @@ public final class SilentChestListener implements Listener, SilentChestControlle
     }
 
     public void restore(@NotNull Player player) {
-        SilentChestState state = this.sessions.end(player.getUniqueId());
-        if (state == null) {
+        Optional<SilentChestState> ended = this.sessions.end(player.getUniqueId());
+        if (ended.isEmpty()) {
             return;
         }
+        SilentChestState state = ended.get();
         player.closeInventory();
         switchMode(player, GameMode.valueOf(state.gameMode()));
         player.setAllowFlight(state.allowFlight());

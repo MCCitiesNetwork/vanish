@@ -64,7 +64,6 @@ public final class SpectatorMarkFilter implements PacketFilter {
     }
 
     private @Nullable GameMode beforeSilentChest(@NotNull UUID target) {
-        String mode = this.silentChests.gameModeOf(target);
-        return mode == null ? null : GameMode.valueOf(mode);
+        return this.silentChests.gameModeOf(target).map(GameMode::valueOf).orElse(null);
     }
 }

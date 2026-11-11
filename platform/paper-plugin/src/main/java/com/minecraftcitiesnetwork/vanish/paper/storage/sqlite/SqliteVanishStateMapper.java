@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.vanish.paper.storage.sqlite;
 import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateEntity;
 import com.minecraftcitiesnetwork.vanish.paper.storage.VanishStateMapper;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Arg;
 import org.apache.ibatis.annotations.ConstructorArgs;
@@ -10,7 +11,6 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 public interface SqliteVanishStateMapper extends VanishStateMapper {
 
@@ -25,7 +25,7 @@ public interface SqliteVanishStateMapper extends VanishStateMapper {
             @Arg(column = "vanished", javaType = boolean.class),
             @Arg(column = "itemPickups", javaType = boolean.class)
     })
-    @Nullable VanishStateEntity selectByUuid(@Param("playerUuid") @NotNull UUID playerUuid);
+    @NotNull Optional<VanishStateEntity> selectByUuid(@Param("playerUuid") @NotNull UUID playerUuid);
 
     @Override
     @Select("""

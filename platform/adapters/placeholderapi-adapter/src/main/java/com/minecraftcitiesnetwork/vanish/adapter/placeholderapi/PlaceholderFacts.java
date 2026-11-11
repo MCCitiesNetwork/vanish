@@ -1,8 +1,8 @@
 package com.minecraftcitiesnetwork.vanish.adapter.placeholderapi;
 
 import java.util.List;
+import java.util.OptionalInt;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * What {@code %vanish_*%} needs about the requesting player. Each answer is worked out only when a
@@ -12,11 +12,11 @@ interface PlaceholderFacts {
 
     boolean vanished();
 
-    /** Null when the player is offline. */
-    @Nullable Integer useLevel();
+    /** Empty when the player is offline. */
+    @NotNull OptionalInt useLevel();
 
-    /** Null when the player is offline. */
-    @Nullable Integer seeLevel();
+    /** Empty when the player is offline. */
+    @NotNull OptionalInt seeLevel();
 
     /** Sorted, case-insensitively. */
     @NotNull List<String> visibleVanishedNames();

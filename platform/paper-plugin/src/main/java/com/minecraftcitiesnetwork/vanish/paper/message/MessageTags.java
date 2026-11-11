@@ -2,12 +2,12 @@ package com.minecraftcitiesnetwork.vanish.paper.message;
 
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import com.minecraftcitiesnetwork.vanish.core.format.StatColors;
-import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
@@ -58,12 +58,11 @@ public final class MessageTags implements MessageTagRegistry {
 
     /** Every tag for a message whose subject is this online player. Main thread. */
     public @NotNull TagResolver forSubject(@NotNull Player subject) {
-        Session session = this.sessions.get(subject.getUniqueId());
+        UUID id = subject.getUniqueId();
         AttributeInstance maxHealth = subject.getAttribute(Attribute.MAX_HEALTH);
         SubjectStats stats = new SubjectStats(subject.getName(), subject.getPing(), this.tps.getAsDouble(),
                 subject.getHealth(), maxHealth == null ? subject.getHealth() : maxHealth.getValue(),
-                session == null ? 0 : session.access().useLevel(),
-                session == null ? 0 : session.access().viewer().seeLevel());
+                this.sessions.useLevel(id).orElse(0), this.sessions.seeLevel(id).orElse(0));
         List<TagResolver> resolvers = new ArrayList<>();
         resolvers.add(builtIn(stats));
         this.providers.forEach((owner, provider) -> {

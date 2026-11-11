@@ -11,6 +11,7 @@ import com.minecraftcitiesnetwork.vanish.core.packet.PacketRules;
 import com.minecraftcitiesnetwork.vanish.core.packet.PlayerPositions;
 import com.minecraftcitiesnetwork.vanish.core.packet.Position;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,12 +37,12 @@ public final class ParticleFilter implements PacketFilter {
     public void apply(@NotNull PacketSendEvent event, @NotNull UUID viewer) {
         WrapperPlayServerParticle packet = new WrapperPlayServerParticle(event);
         ParticleType<?> type = packet.getParticle().getType();
-        Position viewerPosition = this.positions.of(viewer);
-        if ((type != ParticleTypes.BLOCK && type != ParticleTypes.FALLING_DUST) || viewerPosition == null) {
+        Optional<Position> viewerPosition = this.positions.of(viewer);
+        if ((type != ParticleTypes.BLOCK && type != ParticleTypes.FALLING_DUST) || viewerPosition.isEmpty()) {
             return;
         }
         Vector3d at = packet.getPosition();
-        Position particle = new Position(viewerPosition.world(), at.getX(), at.getY(), at.getZ());
+        Position particle = new Position(viewerPosition.get().world(), at.getX(), at.getY(), at.getZ());
         if (PacketRules.nearAny(particle, HiddenPositions.of(this.registry, this.positions, viewer), RADIUS_SQUARED)) {
             event.setCancelled(true);
         }

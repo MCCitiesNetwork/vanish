@@ -4,7 +4,6 @@ import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.User;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerHideEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
-import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
 import java.util.HashSet;
 import java.util.Set;
@@ -73,8 +72,8 @@ final class EssentialsListener implements Listener {
     public void onCommand(@NotNull PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
-        Session session = this.plugin.sessions().get(id);
-        if (session == null || !session.access().mayVanish() || this.plugin.vanishedPlayers().isVanished(id)
+        boolean mayVanish = this.plugin.sessions().get(id).map(session -> session.access().mayVanish()).orElse(false);
+        if (!mayVanish || this.plugin.vanishedPlayers().isVanished(id)
                 || !VanishCommandLine.isVanishCommand(event.getMessage())) {
             return;
         }

@@ -4,6 +4,7 @@ import com.minecraftcitiesnetwork.vanish.core.permission.Permissions;
 import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
 import org.bukkit.entity.Player;
@@ -24,11 +25,11 @@ public record PickupsCommand(@NotNull VanishPlugin plugin) {
 
     private void run(@NotNull Player player) {
         UUID id = player.getUniqueId();
-        Session session = this.plugin.sessions().get(id);
-        if (session == null) {
+        Optional<Session> session = this.plugin.sessions().get(id);
+        if (session.isEmpty()) {
             return;
         }
-        boolean next = !session.itemPickups();
+        boolean next = !session.get().itemPickups();
         this.plugin.sessions().update(id, current -> current.withItemPickups(next));
         this.plugin.stateStore().saveItemPickups(id, next, this.plugin.vanishedPlayers().isVanished(id))
                 .whenCompleteAsync((ignored, failure) -> {

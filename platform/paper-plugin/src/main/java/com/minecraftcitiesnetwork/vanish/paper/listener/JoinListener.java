@@ -82,7 +82,8 @@ public final class JoinListener implements Listener {
         UUID id = player.getUniqueId();
         VanishSettings current = this.settings.get();
         PlayerAccess access = resolveAccess(player, current);
-        PendingState pendingState = this.pending.take(id);
+        // JoinFacts takes null for no state read during configuration.
+        PendingState pendingState = this.pending.take(id).orElse(null);
         JoinOutcome outcome = JoinDecision.decide(new JoinFacts(pendingState, access.mayVanish(),
                 player.hasPermission(Permissions.JOIN_VANISHED), current.state().checkPermissionOnLogin(),
                 current.state().autoVanishOnJoin()));

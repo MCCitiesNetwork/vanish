@@ -4,12 +4,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Which vanished player is hidden from which viewer, the hidden players' names for suggestion filtering,
@@ -102,7 +102,18 @@ public final class VisibilityRegistry {
         this.playersByEntity.remove(entityId);
     }
 
-    public @Nullable UUID playerForEntity(int entityId) {
-        return this.playersByEntity.get(entityId);
+    /** Only if the ID still maps to this player. */
+    public void untrackEntity(int entityId, @NotNull UUID player) {
+        this.playersByEntity.remove(entityId, player);
+    }
+
+    /** Whether the entity is a player hidden from the viewer. Packet threads; allocates nothing. */
+    public boolean isEntityHidden(@NotNull UUID viewer, int entityId) {
+        UUID player = this.playersByEntity.get(entityId);
+        return player != null && isHidden(viewer, player);
+    }
+
+    public @NotNull Optional<UUID> playerForEntity(int entityId) {
+        return Optional.ofNullable(this.playersByEntity.get(entityId));
     }
 }

@@ -2,7 +2,6 @@ package com.minecraftcitiesnetwork.vanish.paper.vanish;
 
 import com.minecraftcitiesnetwork.vanish.api.VanishApi;
 import com.minecraftcitiesnetwork.vanish.api.VanishChange;
-import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
@@ -65,14 +64,12 @@ public final class VanishApiService implements VanishApi {
 
     @Override
     public @NotNull OptionalInt useLevel(@NotNull UUID playerId) {
-        Session session = this.sessions.get(playerId);
-        return session == null ? OptionalInt.empty() : OptionalInt.of(session.access().useLevel());
+        return this.sessions.useLevel(playerId);
     }
 
     @Override
     public @NotNull OptionalInt seeLevel(@NotNull UUID playerId) {
-        Session session = this.sessions.get(playerId);
-        return session == null ? OptionalInt.empty() : OptionalInt.of(session.access().viewer().seeLevel());
+        return this.sessions.seeLevel(playerId);
     }
 
     @Override
@@ -93,7 +90,7 @@ public final class VanishApiService implements VanishApi {
         if (!this.isMainThread.getAsBoolean()) {
             throw new IllegalStateException("setUseLevel must be called on the main thread");
         }
-        if (this.sessions.get(playerId) == null) {
+        if (this.sessions.get(playerId).isEmpty()) {
             throw new IllegalStateException("Player " + playerId + " is not online");
         }
         this.sessions.update(playerId, session -> session.withUseLevel(level));

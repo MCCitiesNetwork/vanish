@@ -1,11 +1,12 @@
 package com.minecraftcitiesnetwork.vanish.core.state;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /** Sessions of online players. Written on the main thread, read anywhere. */
 public final class Sessions {
@@ -16,8 +17,20 @@ public final class Sessions {
         this.sessions.put(player, session);
     }
 
-    public @Nullable Session get(@NotNull UUID player) {
-        return this.sessions.get(player);
+    public @NotNull Optional<Session> get(@NotNull UUID player) {
+        return Optional.ofNullable(this.sessions.get(player));
+    }
+
+    /** Empty when the player is offline. */
+    public @NotNull OptionalInt useLevel(@NotNull UUID player) {
+        Session session = this.sessions.get(player);
+        return session == null ? OptionalInt.empty() : OptionalInt.of(session.access().useLevel());
+    }
+
+    /** Empty when the player is offline. */
+    public @NotNull OptionalInt seeLevel(@NotNull UUID player) {
+        Session session = this.sessions.get(player);
+        return session == null ? OptionalInt.empty() : OptionalInt.of(session.access().viewer().seeLevel());
     }
 
     /** Replaces an existing session; does nothing for a player with none. */

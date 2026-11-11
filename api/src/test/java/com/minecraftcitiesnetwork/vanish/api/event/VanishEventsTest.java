@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.vanish.api.event;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
@@ -39,7 +40,7 @@ class VanishEventsTest {
         Assertions.assertEquals(id, event.playerId());
         Assertions.assertEquals("Alex", event.playerName());
         Assertions.assertTrue(event.isVanishing());
-        Assertions.assertEquals("Console", event.cause());
+        Assertions.assertEquals(Optional.of("Console"), event.cause());
         Assertions.assertFalse(event.isCancelled());
     }
 

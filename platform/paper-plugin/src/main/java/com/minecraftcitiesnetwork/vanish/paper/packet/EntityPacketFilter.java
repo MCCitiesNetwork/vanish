@@ -87,8 +87,7 @@ public final class EntityPacketFilter implements PacketFilter {
     }
 
     private boolean hidden(@NotNull UUID viewer, int entityId) {
-        UUID player = this.registry.playerForEntity(entityId);
-        return player != null && this.registry.isHidden(viewer, player);
+        return this.registry.isEntityHidden(viewer, entityId);
     }
 
     private static int @NotNull [] entityIds(@NotNull PacketSendEvent event, @NotNull PacketTypeCommon type) {

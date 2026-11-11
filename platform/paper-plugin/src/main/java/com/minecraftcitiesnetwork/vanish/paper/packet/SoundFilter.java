@@ -11,6 +11,7 @@ import com.minecraftcitiesnetwork.vanish.core.packet.PacketRules;
 import com.minecraftcitiesnetwork.vanish.core.packet.PlayerPositions;
 import com.minecraftcitiesnetwork.vanish.core.packet.Position;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -35,19 +36,18 @@ public final class SoundFilter implements PacketFilter {
     @Override
     public void apply(@NotNull PacketSendEvent event, @NotNull UUID viewer) {
         if (event.getPacketType() == PacketType.Play.Server.ENTITY_SOUND_EFFECT) {
-            UUID source = this.registry.playerForEntity(new WrapperPlayServerEntitySoundEffect(event).getEntityId());
-            if (source != null && this.registry.isHidden(viewer, source)) {
+            if (this.registry.isEntityHidden(viewer, new WrapperPlayServerEntitySoundEffect(event).getEntityId())) {
                 event.setCancelled(true);
             }
             return;
         }
         WrapperPlayServerSoundEffect packet = new WrapperPlayServerSoundEffect(event);
-        Position viewerPosition = this.positions.of(viewer);
-        if (packet.getSoundCategory() != SoundCategory.PLAYER || viewerPosition == null) {
+        Optional<Position> viewerPosition = this.positions.of(viewer);
+        if (packet.getSoundCategory() != SoundCategory.PLAYER || viewerPosition.isEmpty()) {
             return;
         }
         Vector3d at = packet.getPosition();
-        Position sound = new Position(viewerPosition.world(), at.getX(), at.getY(), at.getZ());
+        Position sound = new Position(viewerPosition.get().world(), at.getX(), at.getY(), at.getZ());
         if (PacketRules.nearAny(sound, HiddenPositions.of(this.registry, this.positions, viewer), RADIUS_SQUARED)) {
             event.setCancelled(true);
         }

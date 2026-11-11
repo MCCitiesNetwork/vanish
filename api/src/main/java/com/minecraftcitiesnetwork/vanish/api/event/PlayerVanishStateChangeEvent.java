@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.api.event;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -42,8 +43,9 @@ public final class PlayerVanishStateChangeEvent extends Event implements Cancell
         return this.vanishing;
     }
 
-    public @Nullable String cause() {
-        return this.cause;
+    /** The name of whoever made the change, or empty when the player did it themselves. */
+    public @NotNull Optional<String> cause() {
+        return Optional.ofNullable(this.cause);
     }
 
     @Override

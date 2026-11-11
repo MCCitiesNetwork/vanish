@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.vanish.core.visibility;
 import com.minecraftcitiesnetwork.vanish.core.state.Session;
 import com.minecraftcitiesnetwork.vanish.core.state.Sessions;
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
@@ -36,13 +37,12 @@ public final class VisibilityChecker {
         if (viewer.equals(target)) {
             return true;
         }
-        Session viewerSession = this.sessions.get(viewer);
-        if (viewerSession == null) {
+        Optional<Session> viewerSession = this.sessions.get(viewer);
+        if (viewerSession.isEmpty()) {
             // An offline or not-yet-joined viewer's permissions are unknown, so they see nothing hidden.
             return false;
         }
-        Session targetSession = this.sessions.get(target);
-        int targetUseLevel = targetSession == null ? 0 : targetSession.access().useLevel();
-        return VisibilityRules.canSee(this.policy.get(), viewerSession.access().viewer(), targetUseLevel);
+        int targetUseLevel = this.sessions.useLevel(target).orElse(0);
+        return VisibilityRules.canSee(this.policy.get(), viewerSession.get().access().viewer(), targetUseLevel);
     }
 }

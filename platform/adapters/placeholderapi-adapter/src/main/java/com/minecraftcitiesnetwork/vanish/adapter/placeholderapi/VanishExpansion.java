@@ -5,6 +5,8 @@ import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -47,7 +49,8 @@ final class VanishExpansion extends PlaceholderExpansion {
 
     @Override
     public @Nullable String onRequest(@Nullable OfflinePlayer player, @NotNull String params) {
-        return VanishPlaceholders.resolve(params, facts(player));
+        // Null tells PlaceholderAPI the placeholder is not ours.
+        return VanishPlaceholders.resolve(params, facts(player)).orElse(null);
     }
 
     private @NotNull PlaceholderFacts facts(@Nullable OfflinePlayer player) {
@@ -69,15 +72,13 @@ final class VanishExpansion extends PlaceholderExpansion {
         }
 
         @Override
-        public @Nullable Integer useLevel() {
-            Session session = session();
-            return session == null ? null : session.access().useLevel();
+        public @NotNull OptionalInt useLevel() {
+            return this.id == null ? OptionalInt.empty() : VanishExpansion.this.plugin.sessions().useLevel(this.id);
         }
 
         @Override
-        public @Nullable Integer seeLevel() {
-            Session session = session();
-            return session == null ? null : session.access().viewer().seeLevel();
+        public @NotNull OptionalInt seeLevel() {
+            return this.id == null ? OptionalInt.empty() : VanishExpansion.this.plugin.sessions().seeLevel(this.id);
         }
 
         @Override
@@ -128,13 +129,13 @@ final class VanishExpansion extends PlaceholderExpansion {
         /** Without a requesting player (or for an offline one), only visible players count. */
         private boolean seen(@NotNull Player other) {
             // A session exists exactly while the player is online, and is safe to read off the main thread.
-            return session() != null
+            return session().isPresent()
                     ? VanishExpansion.this.plugin.checker().canSee(this.id, other.getUniqueId())
                     : !VanishExpansion.this.plugin.vanishedPlayers().isVanished(other.getUniqueId());
         }
 
-        private @Nullable Session session() {
-            return this.id == null ? null : VanishExpansion.this.plugin.sessions().get(this.id);
+        private @NotNull Optional<Session> session() {
+            return this.id == null ? Optional.empty() : VanishExpansion.this.plugin.sessions().get(this.id);
         }
     }
 

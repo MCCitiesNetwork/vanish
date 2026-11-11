@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.core.join;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -12,8 +13,8 @@ class PendingJoinsTest {
     void takingAnEntryRemovesIt() {
         PendingJoins pending = new PendingJoins();
         pending.put(ALEX, new PendingState.Loaded(true, false));
-        Assertions.assertEquals(new PendingState.Loaded(true, false), pending.take(ALEX));
-        Assertions.assertNull(pending.take(ALEX));
+        Assertions.assertEquals(Optional.of(new PendingState.Loaded(true, false)), pending.take(ALEX));
+        Assertions.assertTrue(pending.take(ALEX).isEmpty());
     }
 
     @Test
@@ -21,6 +22,6 @@ class PendingJoinsTest {
         PendingJoins pending = new PendingJoins();
         pending.put(ALEX, new PendingState.Failed());
         pending.remove(ALEX);
-        Assertions.assertNull(pending.take(ALEX));
+        Assertions.assertTrue(pending.take(ALEX).isEmpty());
     }
 }

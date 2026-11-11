@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.vanish.core.visibility;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
@@ -77,8 +78,8 @@ class VisibilityRegistryTest {
     void anEntityResolvesToItsPlayerUntilUntracked() {
         VisibilityRegistry registry = new VisibilityRegistry();
         registry.trackEntity(42, TARGET);
-        Assertions.assertEquals(TARGET, registry.playerForEntity(42));
+        Assertions.assertEquals(Optional.of(TARGET), registry.playerForEntity(42));
         registry.untrackEntity(42);
-        Assertions.assertNull(registry.playerForEntity(42));
+        Assertions.assertTrue(registry.playerForEntity(42).isEmpty());
     }
 }

@@ -79,10 +79,8 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
                 ? this.plugin.vanishService().vanish(id, null, silent)
                 : this.plugin.vanishService().reappear(id, null, silent);
         change.thenAccept(result -> {
-            String key = ToggleReplies.self(result, vanishing);
-            if (key != null) {
-                player.sendMessage(messages().messageFor(key, this.plugin.messageTags().forSubject(player)));
-            }
+            ToggleReplies.self(result, vanishing).ifPresent(key ->
+                    player.sendMessage(messages().messageFor(key, this.plugin.messageTags().forSubject(player))));
         });
     }
 
@@ -142,13 +140,12 @@ public record ToggleCommand(@NotNull VanishPlugin plugin, @NotNull TargetResolve
     /** Main thread: the change's future completes there. */
     private void replyToActor(@NotNull CommandSender sender, @NotNull VanishChange result, boolean vanishing,
                               @NotNull UUID target, @NotNull String name) {
-        String key = ToggleReplies.actor(result, vanishing);
-        if (key != null) {
+        ToggleReplies.actor(result, vanishing).ifPresent(key -> {
             Player online = this.plugin.getServer().getPlayer(target);
             sender.sendMessage(messages().messageFor(key, online == null
                     ? MessageContainer.value("player", name)
                     : this.plugin.messageTags().forSubject(online)));
-        }
+        });
     }
 
     private void notFound(@NotNull CommandSender sender, @NotNull String name) {

@@ -1,15 +1,15 @@
 package com.minecraftcitiesnetwork.vanish.paper.storage;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /** Vendor-neutral contract. The SQL lives on the vendor sub-interface. */
 public interface VanishStateMapper {
 
-    /** @return the row, or null when the player has none */
-    @Nullable VanishStateEntity selectByUuid(@NotNull UUID playerUuid);
+    /** @return the row, or empty when the player has none */
+    @NotNull Optional<VanishStateEntity> selectByUuid(@NotNull UUID playerUuid);
 
     @NotNull List<UUID> selectVanished();
 

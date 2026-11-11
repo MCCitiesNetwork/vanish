@@ -10,6 +10,7 @@ import com.minecraftcitiesnetwork.vanish.core.packet.SleepCount;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityRegistry;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -47,12 +48,13 @@ public final class SleepMessageFilter implements PacketFilter {
                 || message.arguments().size() != 2) {
             return;
         }
-        Position viewerPosition = this.positions.of(viewer);
-        if (viewerPosition == null) {
+        Optional<Position> viewerPosition = this.positions.of(viewer);
+        if (viewerPosition.isEmpty()) {
             return;
         }
+        String world = viewerPosition.get().world();
         int hidden = (int) HiddenPositions.of(this.registry, this.positions, viewer).stream()
-                .filter(position -> position.world().equals(viewerPosition.world()))
+                .filter(position -> position.world().equals(world))
                 .count();
         OptionalInt sleeping = number(message.arguments().get(0));
         OptionalInt needed = number(message.arguments().get(1));

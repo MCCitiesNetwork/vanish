@@ -2,11 +2,11 @@ package com.minecraftcitiesnetwork.vanish.core.spy;
 
 import com.minecraftcitiesnetwork.vanish.core.packet.Position;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /** Players in a silent chest. Written on the main thread; the mark filter reads it on network threads. */
 public final class SilentChestSessions {
@@ -19,22 +19,21 @@ public final class SilentChestSessions {
         this.sessions.put(player, state);
     }
 
-    public @Nullable SilentChestState end(@NotNull UUID player) {
-        return this.sessions.remove(player);
+    public @NotNull Optional<SilentChestState> end(@NotNull UUID player) {
+        return Optional.ofNullable(this.sessions.remove(player));
     }
 
-    public @Nullable SilentChestState of(@NotNull UUID player) {
-        return this.sessions.get(player);
+    public @NotNull Optional<SilentChestState> of(@NotNull UUID player) {
+        return Optional.ofNullable(this.sessions.get(player));
     }
 
     public boolean isActive(@NotNull UUID player) {
         return this.sessions.containsKey(player);
     }
 
-    /** The mode the player had before the chest, or null if they are not in one. */
-    public @Nullable String gameModeOf(@NotNull UUID player) {
-        SilentChestState state = this.sessions.get(player);
-        return state == null ? null : state.gameMode();
+    /** The mode the player had before the chest, or empty if they are not in one. */
+    public @NotNull Optional<String> gameModeOf(@NotNull UUID player) {
+        return of(player).map(SilentChestState::gameMode);
     }
 
     public @NotNull Set<UUID> active() {

@@ -16,18 +16,18 @@ class SessionsTest {
         Sessions sessions = new Sessions();
         sessions.put(ALEX, SESSION);
         sessions.update(ALEX, session -> session.withUseLevel(4).withItemPickups(true));
-        Session updated = sessions.get(ALEX);
+        Session updated = sessions.get(ALEX).orElseThrow();
         Assertions.assertNotNull(updated);
         Assertions.assertEquals(4, updated.access().useLevel());
         Assertions.assertTrue(updated.itemPickups());
         sessions.remove(ALEX);
-        Assertions.assertNull(sessions.get(ALEX));
+        Assertions.assertTrue(sessions.get(ALEX).isEmpty());
     }
 
     @Test
     void updatingAMissingSessionDoesNothing() {
         Sessions sessions = new Sessions();
         sessions.update(ALEX, session -> session.withUseLevel(4));
-        Assertions.assertNull(sessions.get(ALEX));
+        Assertions.assertTrue(sessions.get(ALEX).isEmpty());
     }
 }

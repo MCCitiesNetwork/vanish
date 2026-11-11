@@ -26,7 +26,7 @@ public final class VanishStateRepository implements VanishStateStore {
     public @NotNull CompletableFuture<Optional<VanishStateEntity>> find(@NotNull UUID player) {
         return CompletableFuture.supplyAsync(() -> {
             try (SqlSessionWrapper session = this.database.session(true)) {
-                return Optional.ofNullable(session.vanishStates().selectByUuid(player));
+                return session.vanishStates().selectByUuid(player);
             }
         }, this.databaseExecutor);
     }

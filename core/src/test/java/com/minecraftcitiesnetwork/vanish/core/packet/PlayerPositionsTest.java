@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.core.packet;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -13,9 +14,9 @@ class PlayerPositionsTest {
         PlayerPositions positions = new PlayerPositions();
         positions.update(ALEX, new Position("world", 1, 2, 3));
         positions.update(ALEX, new Position("world", 4, 5, 6));
-        Assertions.assertEquals(new Position("world", 4, 5, 6), positions.of(ALEX));
+        Assertions.assertEquals(Optional.of(new Position("world", 4, 5, 6)), positions.of(ALEX));
         positions.remove(ALEX);
-        Assertions.assertNull(positions.of(ALEX));
+        Assertions.assertTrue(positions.of(ALEX).isEmpty());
     }
 
     @Test

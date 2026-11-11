@@ -161,8 +161,7 @@ public final class ProtectionListener implements Listener {
         if (!(event.getEntity() instanceof Player player) || !isVanished(player)) {
             return;
         }
-        Session session = this.sessions.get(player.getUniqueId());
-        boolean pickups = session != null && session.itemPickups();
+        boolean pickups = this.sessions.get(player.getUniqueId()).map(Session::itemPickups).orElse(false);
         boolean ownInventoryLocked = this.settings.get().restrictions().preventOwnInventory()
                 && !player.hasPermission(Permissions.OWN_INVENTORY_BYPASS);
         if (!pickups || ownInventoryLocked) {

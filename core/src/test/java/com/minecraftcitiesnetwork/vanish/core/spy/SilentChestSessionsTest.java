@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.vanish.core.spy;
 
 import com.minecraftcitiesnetwork.vanish.core.packet.Position;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Assertions;
@@ -16,11 +17,11 @@ class SilentChestSessionsTest {
         SilentChestSessions sessions = new SilentChestSessions();
         sessions.start(ALEX, STATE);
         Assertions.assertTrue(sessions.isActive(ALEX));
-        Assertions.assertEquals("SURVIVAL", sessions.gameModeOf(ALEX));
+        Assertions.assertEquals(Optional.of("SURVIVAL"), sessions.gameModeOf(ALEX));
         Assertions.assertEquals(Set.of(ALEX), sessions.active());
-        Assertions.assertEquals(STATE, sessions.end(ALEX));
-        Assertions.assertNull(sessions.end(ALEX));
-        Assertions.assertNull(sessions.gameModeOf(ALEX));
+        Assertions.assertEquals(Optional.of(STATE), sessions.end(ALEX));
+        Assertions.assertTrue(sessions.end(ALEX).isEmpty());
+        Assertions.assertTrue(sessions.gameModeOf(ALEX).isEmpty());
     }
 
     @Test
