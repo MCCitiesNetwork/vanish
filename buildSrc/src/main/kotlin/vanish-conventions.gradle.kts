@@ -21,6 +21,10 @@ repositories {
         url = uri("https://repo.papermc.io/repository/maven-public/")
     }
     maven {
+        name = "minecraftcitiesnetwork-releases"
+        url = uri("https://maven.minecraftcitiesnetwork.com/releases")
+    }
+    maven {
         name = "minecraftcitiesnetwork-snapshots"
         url = uri("https://maven.minecraftcitiesnetwork.com/snapshots")
     }

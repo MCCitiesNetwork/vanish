@@ -138,7 +138,8 @@ val liveTest by tasks.registering(Test::class) {
         systemProperty("vanish.live.${partner.property}", download.get().destination.get().asFile.absolutePath)
     }
     systemProperty("vanish.live.placeholderapi", downloadPlaceholderApi.get().destination.get().asFile.absolutePath)
-    // Friends publishes no plugin jar to download. Its live test runs only when a built jar is named:
+    // Friends' release jar sits in a private repository, so it cannot be downloaded like the partners
+    // above. Its live test runs only when a jar is named:
     // ./gradlew :live-tests:liveTest -PfriendsJar=/path/to/friends-paper-<version>.jar
     providers.gradleProperty("friendsJar").orNull?.let { jar ->
         systemProperty("vanish.live.friends", file(jar).absolutePath)

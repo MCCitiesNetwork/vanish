@@ -92,8 +92,9 @@ adapter follows the broadcast settings that already exist.
   The first two were seen failing with the adapter's registration removed, the third with
   `quitWhileVanished` left out of `VanishPresence.isHidden`. Reappear-on-quit is on for the whole
   class; the first two tests vanish ops, who bypass it.
-- Friends publishes no plugin jar, so the live test takes a built one from `-PfriendsJar` and is
-  skipped without it.
+- Friends attaches its plugin jar to each GitHub release, but its repository is private, so the
+  build cannot download it as it does the other partners. The live test takes a jar from
+  `-PfriendsJar` and is skipped without it.
 
 ## Known limitations
 
