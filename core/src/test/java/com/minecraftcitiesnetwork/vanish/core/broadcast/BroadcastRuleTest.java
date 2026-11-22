@@ -37,4 +37,11 @@ class BroadcastRuleTest {
         Assertions.assertEquals(BroadcastMessage.NONE, BroadcastRule.decide(false, false, false, true, true, false));
         Assertions.assertEquals(BroadcastMessage.NORMAL, BroadcastRule.decide(false, false, false, true, false, true));
     }
+
+    @Test
+    void ordinaryPlayersAreReachedUnlessTheChangeIsSilentOrForStaffOnly() {
+        Assertions.assertTrue(BroadcastRule.reachesOrdinaryPlayers(false, false));
+        Assertions.assertFalse(BroadcastRule.reachesOrdinaryPlayers(true, false));
+        Assertions.assertFalse(BroadcastRule.reachesOrdinaryPlayers(false, true));
+    }
 }

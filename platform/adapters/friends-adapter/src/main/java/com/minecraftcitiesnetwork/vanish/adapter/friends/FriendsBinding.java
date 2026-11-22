@@ -14,15 +14,18 @@ final class FriendsBinding {
 
     /** @return an action that undoes everything registered here */
     static @NotNull Runnable register(@NotNull VanishPlugin plugin) {
-        Optional<FriendsApi> found = Optional.ofNullable(plugin.getServer().getServicesManager().load(FriendsApi.class));
-        if (found.isEmpty()) {
-            plugin.getLogger().info("Friends is installed but has not registered its service; friends-adapter does nothing.");
-            return () -> { };
-        }
-        FriendsApi friends = found.get();
+        return Optional.ofNullable(plugin.getServer().getServicesManager().load(FriendsApi.class))
+                .map(friends -> register(plugin, friends))
+                .orElseGet(() -> {
+                    plugin.getLogger().info("Friends is installed but has not registered its service; friends-adapter does nothing.");
+                    return () -> { };
+                });
+    }
+
+    private static @NotNull Runnable register(@NotNull VanishPlugin plugin, @NotNull FriendsApi friends) {
         VanishPresence presence = new VanishPresence(plugin.vanishedPlayers(), plugin.checker());
-        FriendsListener listener = new FriendsListener(friends, presence, plugin.checker(), plugin.settings(),
-                plugin.getLogger());
+        FriendsListener listener = new FriendsListener(friends, plugin.vanishedPlayers(), plugin.checker(),
+                plugin.settings(), plugin.getLogger());
         friends.addPresenceFilter(presence);
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         return () -> {

@@ -64,6 +64,7 @@ public final class QuitListener implements Listener {
         UUID id = player.getUniqueId();
         VanishSettings current = this.settings.get();
         boolean wasVanished = this.vanished.isVanished(id);
+        this.vanished.markQuitting(id);
         boolean mayVanish = AccessResolver.resolve(player::hasPermission, current.layers().enabled(),
                 current.layers().maxLevel()).mayVanish();
         boolean reappear = StateRules.reappearOnQuit(wasVanished, current.state().reappearOnQuit(),
@@ -86,7 +87,10 @@ public final class QuitListener implements Listener {
         int entityId = player.getEntityId();
         // Each clean-up is skipped if the player has rejoined in the meantime.
         later(REGISTRY_DELAY_TICKS, id, () -> this.registry.forgetPlayer(id));
-        later(SESSION_DELAY_TICKS, id, () -> this.sessions.remove(id));
+        later(SESSION_DELAY_TICKS, id, () -> {
+            this.sessions.remove(id);
+            this.vanished.forgetQuit(id);
+        });
         this.plugin.getServer().getScheduler().runTaskLater(this.plugin, () -> {
             // Only if the ID still maps to this player: entity IDs are not reused while the player is gone.
             this.registry.untrackEntity(entityId, id);

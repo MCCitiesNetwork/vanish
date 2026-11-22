@@ -56,4 +56,38 @@ class VanishedPlayersTest {
         players.markOnline(ALEX);
         Assertions.assertTrue(players.anyOnlineVanished());
     }
+
+    @Test
+    void aPlayerWhoQuitsVanishedIsRememberedAfterTheyReappear() {
+        UUID player = UUID.randomUUID();
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(player, true);
+        players.markQuitting(player);
+        players.setVanished(player, false);
+        Assertions.assertTrue(players.quitWhileVanished(player));
+
+        players.forgetQuit(player);
+        Assertions.assertFalse(players.quitWhileVanished(player));
+    }
+
+    @Test
+    void aVisiblePlayerWhoQuitsIsNotRemembered() {
+        UUID player = UUID.randomUUID();
+        VanishedPlayers players = new VanishedPlayers();
+        players.markQuitting(player);
+        Assertions.assertFalse(players.quitWhileVanished(player));
+    }
+
+    /** A second login can join before the first connection's quit is cleaned up. */
+    @Test
+    void joiningAgainForgetsTheQuit() {
+        UUID player = UUID.randomUUID();
+        VanishedPlayers players = new VanishedPlayers();
+        players.setVanished(player, true);
+        players.markQuitting(player);
+        players.setVanished(player, false);
+
+        players.markOnline(player);
+        Assertions.assertFalse(players.quitWhileVanished(player));
+    }
 }

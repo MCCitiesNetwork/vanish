@@ -1,9 +1,7 @@
 package com.minecraftcitiesnetwork.vanish.adapter.friends;
 
-import com.minecraftcitiesnetwork.vanish.core.broadcast.BroadcastMessage;
 import com.minecraftcitiesnetwork.vanish.core.broadcast.BroadcastRule;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
-import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastAudience;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
@@ -19,15 +17,13 @@ final class NoticeRecipients {
     }
 
     /**
-     * @param fakeLine whether Vanish's fake line for this change is turned on
-     * @param silent   whether the change was made silently
+     * @param fakeLine  whether Vanish's fake line for this change is turned on
+     * @param staffOnly whether only staff get the fake line
+     * @param silent    whether the change was made silently
      */
-    static @NotNull Predicate<UUID> of(boolean fakeLine, @NotNull BroadcastAudience audience, boolean silent,
-                                       @NotNull UUID subject, @NotNull VisibilityChecker checker) {
-        // The staff-separate message does not matter here: staff are not told either way.
-        boolean ordinaryPlayersAreTold = fakeLine && BroadcastRule.decide(audience == BroadcastAudience.PLAYERS_ONLY,
-                audience == BroadcastAudience.STAFF_ONLY, false, silent, false, false) == BroadcastMessage.NORMAL;
-        if (!ordinaryPlayersAreTold) {
+    static @NotNull Predicate<UUID> of(boolean fakeLine, boolean staffOnly, boolean silent, @NotNull UUID subject,
+                                       @NotNull VisibilityChecker checker) {
+        if (!fakeLine || !BroadcastRule.reachesOrdinaryPlayers(silent, staffOnly)) {
             return viewer -> false;
         }
         return viewer -> !checker.wouldSee(viewer, subject);

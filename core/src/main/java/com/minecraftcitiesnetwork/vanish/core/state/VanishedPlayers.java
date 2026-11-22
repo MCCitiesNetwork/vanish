@@ -12,6 +12,7 @@ public final class VanishedPlayers {
 
     private final Set<UUID> vanished = ConcurrentHashMap.newKeySet();
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> quitVanished = ConcurrentHashMap.newKeySet();
 
     /** Replaces the vanished set with the saved one, at start-up. */
     public void replaceAll(@NotNull Collection<UUID> players) {
@@ -37,6 +38,28 @@ public final class VanishedPlayers {
 
     public void markOnline(@NotNull UUID player) {
         this.online.add(player);
+        this.quitVanished.remove(player);
+    }
+
+    /**
+     * Call first when a player quits. Remembers whether they were vanished: reappear-on-quit clears
+     * that while the quit is still being handled, and whoever handles it later must not treat a
+     * player nobody saw as one who was visible.
+     */
+    public void markQuitting(@NotNull UUID player) {
+        if (this.vanished.contains(player)) {
+            this.quitVanished.add(player);
+        }
+    }
+
+    /** Whether the player was vanished when they quit. True from their quit until {@link #forgetQuit} or their next join. */
+    public boolean quitWhileVanished(@NotNull UUID player) {
+        return this.quitVanished.contains(player);
+    }
+
+    /** Call once the quit has been handled by everyone. */
+    public void forgetQuit(@NotNull UUID player) {
+        this.quitVanished.remove(player);
     }
 
     public void markOffline(@NotNull UUID player) {

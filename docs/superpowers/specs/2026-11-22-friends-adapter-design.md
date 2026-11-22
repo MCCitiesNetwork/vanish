@@ -27,7 +27,8 @@ or disappears. Vanish stays the only place that knows the vanish rules.
 | Last seen | Counts from when the player vanished, or from their last visible session | The same |
 
 "If Vanish sends its fake line" means `fake-quit-on-vanish` or `fake-join-on-reappear` is on, the
-change is not silent, and `audience` is not `staff-only`: `BroadcastRule` decides, so Friends'
+change is not silent, and `audience` is not `staff-only`: `BroadcastRule.reachesOrdinaryPlayers`
+decides for both, so Friends'
 notice and Vanish's line always agree. A player told "Alex left the game" is told "Alex is now
 offline", and one told nothing is told nothing.
 
@@ -40,7 +41,7 @@ seven, against `com.minecraftcitiesnetwork:friends-api`.
 | --- | --- |
 | `FriendsModule` | Entry class. Names no Friends type; hooks through `PartnerHook.attach` |
 | `FriendsBinding` | Finds `FriendsApi`, registers the filter and the listener, returns what undoes both |
-| `VanishPresence` | The `PresenceFilter`: hidden means vanished; a viewer sees a hidden player when `VisibilityChecker.wouldSee` says so |
+| `VanishPresence` | The `PresenceFilter`: hidden means vanished, or vanished when they quit; a viewer sees a hidden player when `VisibilityChecker.wouldSee` says so |
 | `NoticeRecipients` | Which friends get Friends' notice for a vanish or a reappear |
 | `FriendsListener` | `PostPlayerHideEvent` to `FriendsApi.announceLeft`, `PostPlayerShowEvent` to `announceJoined` |
 
@@ -48,8 +49,8 @@ Vanish's `paper-plugin.yml` lists Friends as an optional dependency that loads f
 the classpath.
 
 **Threads.** Friends asks the filter on the main thread, on its database thread and on
-PlaceholderAPI's threads. `VanishPresence` reads only `VanishedPlayers`, `VisibilityChecker` and
-its own concurrent set, which is what the project's rule for code off the main thread allows.
+PlaceholderAPI's threads. `VanishPresence` reads only `VanishedPlayers` and `VisibilityChecker`,
+which is what the project's rule for code off the main thread allows.
 
 **Join.** Vanish sets a joining player's state at `PlayerJoinEvent`, priority `LOWEST`. Friends
 asks whether the player is hidden at `NORMAL`, so auto-vanish and a saved vanish are both known.
@@ -57,10 +58,13 @@ No hide event fires at join, so the adapter announces nothing.
 
 **Quit.** With `reappear-on-quit`, Vanish makes the player visible inside its own quit handler,
 before Friends chooses who hears of the quit. The filter would then say everybody sees them, and
-every friend would be told that a player they never saw online has left. So the listener notes,
-at priority `LOWEST`, a player who is vanished as they quit; `VanishPresence` keeps treating that
-player as hidden until they connect again, and the listener skips the reappear that happens
-while quitting.
+every friend would be told that a player they never saw online has left. Vanish owns that fact,
+so core keeps it: `QuitListener` calls `VanishedPlayers.markQuitting` first, and
+`quitWhileVanished` stays true until the quit clean-up five ticks later, or the player's next
+join. `VanishPresence` treats such a player as hidden, and the listener skips the reappear that
+happens while quitting. An earlier draft kept this in the adapter, cleared at the next pre-login;
+a second login arriving before the first connection's quit would then have left a visible player
+hidden for a whole session.
 
 ## Conventions
 

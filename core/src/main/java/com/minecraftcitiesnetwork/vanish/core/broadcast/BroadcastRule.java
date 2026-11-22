@@ -11,7 +11,7 @@ public final class BroadcastRule {
     public static @NotNull BroadcastMessage decide(boolean playersOnly, boolean staffOnly, boolean staffSeparate,
                                                    boolean silent, boolean viewerIsSubject, boolean viewerIsStaff) {
         if (viewerIsSubject) {
-            return silent || staffOnly ? BroadcastMessage.NONE : BroadcastMessage.NORMAL;
+            return reachesOrdinaryPlayers(silent, staffOnly) ? BroadcastMessage.NORMAL : BroadcastMessage.NONE;
         }
         if (viewerIsStaff) {
             if (playersOnly) {
@@ -19,6 +19,11 @@ public final class BroadcastRule {
             }
             return staffSeparate ? BroadcastMessage.STAFF : BroadcastMessage.NORMAL;
         }
-        return silent || staffOnly ? BroadcastMessage.NONE : BroadcastMessage.NORMAL;
+        return reachesOrdinaryPlayers(silent, staffOnly) ? BroadcastMessage.NORMAL : BroadcastMessage.NONE;
+    }
+
+    /** Whether a broadcast that is turned on is shown to players who cannot see the vanished player. */
+    public static boolean reachesOrdinaryPlayers(boolean silent, boolean staffOnly) {
+        return !silent && !staffOnly;
     }
 }
