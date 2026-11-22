@@ -1,0 +1,33 @@
+package com.minecraftcitiesnetwork.vanish.adapter.friends;
+
+import com.minecraftcitiesnetwork.friends.api.FriendsApi;
+import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
+import java.util.Optional;
+import org.bukkit.event.HandlerList;
+import org.jetbrains.annotations.NotNull;
+
+/** The only place, with {@link VanishPresence} and {@link FriendsListener}, that names Friends types. */
+final class FriendsBinding {
+
+    private FriendsBinding() {
+    }
+
+    /** @return an action that undoes everything registered here */
+    static @NotNull Runnable register(@NotNull VanishPlugin plugin) {
+        Optional<FriendsApi> found = Optional.ofNullable(plugin.getServer().getServicesManager().load(FriendsApi.class));
+        if (found.isEmpty()) {
+            plugin.getLogger().info("Friends is installed but has not registered its service; friends-adapter does nothing.");
+            return () -> { };
+        }
+        FriendsApi friends = found.get();
+        VanishPresence presence = new VanishPresence(plugin.vanishedPlayers(), plugin.checker());
+        FriendsListener listener = new FriendsListener(friends, presence, plugin.checker(), plugin.settings(),
+                plugin.getLogger());
+        friends.addPresenceFilter(presence);
+        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        return () -> {
+            HandlerList.unregisterAll(listener);
+            friends.removePresenceFilter(presence);
+        };
+    }
+}

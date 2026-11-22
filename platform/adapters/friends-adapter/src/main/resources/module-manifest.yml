@@ -1,0 +1,5 @@
+module-name: friends-adapter
+entry-class: com.minecraftcitiesnetwork.vanish.adapter.friends.FriendsModule
+author: Technofied
+expected-plugin-class: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
+reloadable: false

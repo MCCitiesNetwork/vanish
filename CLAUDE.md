@@ -1,7 +1,8 @@
 # Vanish
 
 Paper plugin that makes staff undetectable to ordinary players. Spec:
-`docs/superpowers/specs/2026-11-01-vanish-paper-plugin-design.md`. Plans: `docs/superpowers/plans/`.
+`docs/superpowers/specs/2026-11-01-vanish-paper-plugin-design.md`; the Friends adapter has its own,
+`2026-11-22-friends-adapter-design.md`. Plans: `docs/superpowers/plans/`.
 
 Follows `paper-plugin-playbook`.
 
@@ -10,7 +11,7 @@ Follows `paper-plugin-playbook`.
 - `./gradlew build`: everything, Checkstyle included
 - `./gradlew test`: every module's tests
 - `./gradlew :platform:paper-plugin:runServer`: Paper 26.3 test server with PacketEvents
-- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified
+- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified. `FriendsLiveTest` also needs Docker (Friends uses MariaDB) and `-PfriendsJar=<built friends-paper jar>`; without the jar it is skipped
 
 Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 
@@ -22,7 +23,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `core` | Rules with no Paper dependency |
 | `platform:paper-plugin` | The plugin. Jar: `vanish-paper-<version>.jar` |
 | `platform:test-companion` | Test-only plugin with `/vtest`, which sends crafted packets around Paper for the packet live tests. Never shipped |
-| `platform:adapters:*` | One module jar per partner plugin (`essentials`, `libsdisguises`, `discordsrv`, `openinv`, `placeholderapi`, `vault`, `namebook`, each `-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
+| `platform:adapters:*` | One module jar per partner plugin (`essentials`, `libsdisguises`, `discordsrv`, `openinv`, `placeholderapi`, `vault`, `namebook`, `friends`, each `-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
 | `live-tests` | `LiveServer` (a real Paper server), `TestClient` (a real 26.3 client), and the live tests |
 
 ## Layout in platform:paper-plugin
@@ -89,3 +90,5 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - A partner test must fail without the adapter, not just pass with it: Essentials' `/list` already hides players Bukkit hides, so the Essentials test uses its AFK announcement, which checks only Essentials' own hidden flag.
 - Live tests install every adapter module. `LiveServer.Setup` replaces lines in `settings.yml` and `messages.yml` and installs extra plugins, such as the downloaded PlaceholderAPI.
 - A team entry the team filter withheld must have its removal withheld too, even after the player reappears: a vanilla client disconnects on removing a name it never had in that team. `WithheldTeamEntries` remembers them, and the packet gate keeps filtering while any exist.
+- Friends asks the adapter's `PresenceFilter` from any thread, and last at `PlayerQuitEvent` `MONITOR`. Reappear-on-quit has made the player visible by then, so `VanishPresence` remembers who quit while vanished; do not answer from `VanishedPlayers` alone.
+- Friends' API is `friends-api` 1.1 or later (the `PresenceFilter` hook). Friends releases no plugin jar, so its live test cannot download one.

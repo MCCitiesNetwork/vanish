@@ -17,6 +17,10 @@ dependencies {
     testImplementation(libs.mcprotocollib)
     // MCProtocolLib logs through SLF4J; without a provider SLF4J prints a warning on every run.
     testRuntimeOnly(libs.slf4j.nop)
+    // Friends keeps its data in MariaDB, so its live test starts one in Docker.
+    testImplementation(libs.testcontainers.mariadb)
+    // Testcontainers asks the database whether it is ready through this driver.
+    testRuntimeOnly(libs.mariadb.client)
 }
 
 /** Downloads a file once and checks it against its published checksum. */
@@ -134,6 +138,11 @@ val liveTest by tasks.registering(Test::class) {
         systemProperty("vanish.live.${partner.property}", download.get().destination.get().asFile.absolutePath)
     }
     systemProperty("vanish.live.placeholderapi", downloadPlaceholderApi.get().destination.get().asFile.absolutePath)
+    // Friends publishes no plugin jar to download. Its live test runs only when a built jar is named:
+    // ./gradlew :live-tests:liveTest -PfriendsJar=/path/to/friends-paper-<version>.jar
+    providers.gradleProperty("friendsJar").orNull?.let { jar ->
+        systemProperty("vanish.live.friends", file(jar).absolutePath)
+    }
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)
     systemProperty("vanish.live.messages",

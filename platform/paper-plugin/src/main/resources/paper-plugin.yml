@@ -14,6 +14,7 @@ dependencies:
     PlaceholderAPI: { load: BEFORE, required: false, join-classpath: true }
     Vault: { load: BEFORE, required: false, join-classpath: true }
     Namebook: { load: BEFORE, required: false, join-classpath: true }
+    Friends: { load: BEFORE, required: false, join-classpath: true }
 
 # Every node is declared here with a description and a default. Level nodes (vanish.use.levelN,
 # vanish.see.levelN, vanish.command.setlevel.N) are registered at start-up from max-level.

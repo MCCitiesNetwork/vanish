@@ -62,24 +62,30 @@ final class LiveServer implements AutoCloseable {
      * @param settingReplacements pairs of exact lines in the bundled settings.yml and their replacements
      * @param messageReplacements pairs of exact lines in the bundled messages.yml and their replacements
      * @param extraPluginProperties system properties naming further plugin jars to install, such as PlaceholderAPI
+     * @param pluginFiles         files another plugin needs before it starts, as paths under {@code plugins/} and their text
      */
     record Setup(@NotNull List<String> ops, @NotNull Map<String, String> settingReplacements,
-                 @NotNull Map<String, String> messageReplacements, @NotNull List<String> extraPluginProperties) {
+                 @NotNull Map<String, String> messageReplacements, @NotNull List<String> extraPluginProperties,
+                 @NotNull Map<String, String> pluginFiles) {
 
         Setup(@NotNull List<String> ops) {
-            this(ops, Map.of(), Map.of(), List.of());
+            this(ops, Map.of(), Map.of(), List.of(), Map.of());
         }
 
         @NotNull Setup settings(@NotNull Map<String, String> replacements) {
-            return new Setup(this.ops, replacements, this.messageReplacements, this.extraPluginProperties);
+            return new Setup(this.ops, replacements, this.messageReplacements, this.extraPluginProperties, this.pluginFiles);
         }
 
         @NotNull Setup messages(@NotNull Map<String, String> replacements) {
-            return new Setup(this.ops, this.settingReplacements, replacements, this.extraPluginProperties);
+            return new Setup(this.ops, this.settingReplacements, replacements, this.extraPluginProperties, this.pluginFiles);
         }
 
         @NotNull Setup plugins(@NotNull String... properties) {
-            return new Setup(this.ops, this.settingReplacements, this.messageReplacements, List.of(properties));
+            return new Setup(this.ops, this.settingReplacements, this.messageReplacements, List.of(properties), this.pluginFiles);
+        }
+
+        @NotNull Setup files(@NotNull Map<String, String> files) {
+            return new Setup(this.ops, this.settingReplacements, this.messageReplacements, this.extraPluginProperties, files);
         }
     }
 
@@ -117,6 +123,11 @@ final class LiveServer implements AutoCloseable {
                 vanishFolder.resolve("settings.yml"));
         writeReplaced(Path.of(System.getProperty("vanish.live.messages")), setup.messageReplacements(),
                 vanishFolder.resolve("messages.yml"));
+        for (Map.Entry<String, String> file : setup.pluginFiles().entrySet()) {
+            Path target = plugins.resolve(file.getKey());
+            Files.createDirectories(target.getParent());
+            Files.writeString(target, file.getValue(), StandardCharsets.UTF_8);
+        }
 
         List<String> opEntries = new ArrayList<>();
         for (String op : setup.ops()) {
