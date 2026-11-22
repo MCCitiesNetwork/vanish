@@ -44,6 +44,21 @@ abstract class DownloadFile : DefaultTask() {
     }
 }
 
+/** Checks a file kept in the repository against its checksum, so a swapped jar is noticed. */
+abstract class VerifyFile : DefaultTask() {
+    @get:InputFile abstract val file: RegularFileProperty
+    @get:Input abstract val sha256: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val actual = MessageDigest.getInstance("SHA-256").digest(file.get().asFile.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        if (actual != sha256.get()) {
+            throw GradleException("Checksum mismatch for ${file.get().asFile}: expected ${sha256.get()}, got $actual")
+        }
+    }
+}
+
 val downloadPaper by tasks.registering(DownloadFile::class) {
     url.set(libs.versions.paper.server.url)
     algorithm.set("SHA-256")
@@ -94,6 +109,16 @@ val partnerDownloads = partners.map { partner ->
     }
 }
 
+// Friends' release jar sits in a private repository and only its API is on Maven, so the plugin jar
+// the live test installs is one each developer puts in partners/, which git ignores: the release
+// asset friends-paper-<version>.jar. Without it FriendsLiveTest is skipped. A newer Friends needs
+// the new jar's checksum in the version catalog.
+val friendsJar = layout.projectDirectory.file("partners/friends-paper-${libs.versions.friends.asProvider().get()}.jar")
+val verifyFriends by tasks.registering(VerifyFile::class) {
+    file.set(friendsJar)
+    sha256.set(libs.versions.friends.plugin.sha256)
+}
+
 // Paper's launcher unpacks its libraries and the patched server jar. Done once here into a shared
 // folder, so parallel test workers neither unpack at the same time nor keep a copy each.
 val paperRepo = layout.buildDirectory.dir("live-server/paper-repo")
@@ -138,11 +163,9 @@ val liveTest by tasks.registering(Test::class) {
         systemProperty("vanish.live.${partner.property}", download.get().destination.get().asFile.absolutePath)
     }
     systemProperty("vanish.live.placeholderapi", downloadPlaceholderApi.get().destination.get().asFile.absolutePath)
-    // Friends' release jar sits in a private repository, so it cannot be downloaded like the partners
-    // above. Its live test runs only when a jar is named:
-    // ./gradlew :live-tests:liveTest -PfriendsJar=/path/to/friends-paper-<version>.jar
-    providers.gradleProperty("friendsJar").orNull?.let { jar ->
-        systemProperty("vanish.live.friends", file(jar).absolutePath)
+    if (friendsJar.asFile.exists()) {
+        dependsOn(verifyFriends)
+        systemProperty("vanish.live.friends", friendsJar.asFile.absolutePath)
     }
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)

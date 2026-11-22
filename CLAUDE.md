@@ -11,7 +11,7 @@ Follows `paper-plugin-playbook`.
 - `./gradlew build`: everything, Checkstyle included
 - `./gradlew test`: every module's tests
 - `./gradlew :platform:paper-plugin:runServer`: Paper 26.3 test server with PacketEvents
-- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified. `FriendsLiveTest` also needs Docker (Friends uses MariaDB) and `-PfriendsJar=<built friends-paper jar>`; without the jar it is skipped
+- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified. `FriendsLiveTest` also needs Docker running (Friends uses MariaDB) and the Friends release jar in `live-tests/partners/`; without the jar it is skipped
 
 Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 
@@ -91,4 +91,4 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - Live tests install every adapter module. `LiveServer.Setup` replaces lines in `settings.yml` and `messages.yml` and installs extra plugins, such as the downloaded PlaceholderAPI.
 - A team entry the team filter withheld must have its removal withheld too, even after the player reappears: a vanilla client disconnects on removing a name it never had in that team. `WithheldTeamEntries` remembers them, and the packet gate keeps filtering while any exist.
 - Reappear-on-quit makes a player visible inside Vanish's own quit handler, before other plugins' quit handlers run. `VanishedPlayers.quitWhileVanished` stays true from the quit until a few ticks later (or the next join); code that handles a quit after Vanish, such as the Friends adapter's `VanishPresence`, asks it and not `isVanished` alone.
-- Friends' API is `friends-api` 1.1 or later (the `PresenceFilter` hook). Friends attaches its plugin jar to each GitHub release, but the repository is private, so the live-test build cannot download it without credentials: pass a jar with `-PfriendsJar`.
+- Friends' API is `friends-api` 1.1 or later (the `PresenceFilter` hook). Only Friends' API is on Maven and its release jar sits in a private repository, so the plugin jar the live test installs is one each developer puts in `live-tests/partners/` (ignored by git): the release asset `friends-paper-<version>.jar`, checked against `friends-plugin-sha256` in the version catalog. A newer Friends needs the catalog version, the new jar and its checksum.
