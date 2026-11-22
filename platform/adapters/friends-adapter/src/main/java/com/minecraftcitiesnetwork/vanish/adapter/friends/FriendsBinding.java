@@ -16,10 +16,12 @@ final class FriendsBinding {
     static @NotNull Runnable register(@NotNull VanishPlugin plugin) {
         return Optional.ofNullable(plugin.getServer().getServicesManager().load(FriendsApi.class))
                 .map(friends -> register(plugin, friends))
-                .orElseGet(() -> {
-                    plugin.getLogger().info("Friends is installed but has not registered its service; friends-adapter does nothing.");
-                    return () -> { };
-                });
+                .orElseGet(() -> withoutService(plugin));
+    }
+
+    private static @NotNull Runnable withoutService(@NotNull VanishPlugin plugin) {
+        plugin.getLogger().info("Friends is installed but has not registered its service; friends-adapter does nothing.");
+        return () -> { };
     }
 
     private static @NotNull Runnable register(@NotNull VanishPlugin plugin, @NotNull FriendsApi friends) {

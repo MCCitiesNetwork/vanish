@@ -63,7 +63,7 @@ final class FriendsListener implements Listener {
 
     private @NotNull Predicate<UUID> recipients(@NotNull BroadcastSettings broadcast, boolean fakeLine, boolean silent,
                                                 @NotNull UUID player) {
-        return NoticeRecipients.of(fakeLine, broadcast.audienceType() == BroadcastAudience.STAFF_ONLY, silent, player,
+        return NoticeRecipients.of(fakeLine, silent, broadcast.audienceType() == BroadcastAudience.STAFF_ONLY, player,
                 this.checker);
     }
 

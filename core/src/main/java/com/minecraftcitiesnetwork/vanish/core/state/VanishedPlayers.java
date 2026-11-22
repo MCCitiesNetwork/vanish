@@ -7,7 +7,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
 
-/** Who is vanished, online or offline, and which of them are online. Written on the main thread, read anywhere. */
+/**
+ * Who is vanished, online or offline, which of them are online, and who was vanished as they quit.
+ * Written on the main thread, read anywhere.
+ */
 public final class VanishedPlayers {
 
     private final Set<UUID> vanished = ConcurrentHashMap.newKeySet();

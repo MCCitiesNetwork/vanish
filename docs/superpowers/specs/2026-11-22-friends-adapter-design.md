@@ -83,10 +83,15 @@ adapter follows the broadcast settings that already exist.
 ## Testing
 
 - `VanishPresenceTest`, `NoticeRecipientsTest`: the two rules, with real core objects.
-- `FriendsLiveTest` (M2): Friends and MariaDB (Testcontainers) on a real server. A vanished
-  friend looks offline and is announced as leaving, then as back; a vanished player's quit and
-  join reach only a friend who can see them. An op friend is the control in each. Both tests were
-  seen failing with the adapter's registration removed.
+- `VanishedPlayersTest`, `BroadcastRuleTest` (core): the quit memory and the shared broadcast rule.
+- `FriendsLiveTest` (M2): Friends and MariaDB (Testcontainers) on a real server, three behaviours,
+  an op friend as the control in each:
+  - a vanished friend looks offline and is announced as leaving, then as back;
+  - a vanished player's quit and join reach only a friend who can see them;
+  - with reappear-on-quit, a player who quits vanished is not announced as leaving a second time.
+  The first two were seen failing with the adapter's registration removed, the third with
+  `quitWhileVanished` left out of `VanishPresence.isHidden`. Reappear-on-quit is on for the whole
+  class; the first two tests vanish ops, who bypass it.
 - Friends publishes no plugin jar, so the live test takes a built one from `-PfriendsJar` and is
   skipped without it.
 

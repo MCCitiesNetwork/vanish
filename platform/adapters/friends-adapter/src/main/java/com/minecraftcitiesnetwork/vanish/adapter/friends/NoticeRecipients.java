@@ -18,10 +18,10 @@ final class NoticeRecipients {
 
     /**
      * @param fakeLine  whether Vanish's fake line for this change is turned on
-     * @param staffOnly whether only staff get the fake line
      * @param silent    whether the change was made silently
+     * @param staffOnly whether only staff get the fake line
      */
-    static @NotNull Predicate<UUID> of(boolean fakeLine, boolean staffOnly, boolean silent, @NotNull UUID subject,
+    static @NotNull Predicate<UUID> of(boolean fakeLine, boolean silent, boolean staffOnly, @NotNull UUID subject,
                                        @NotNull VisibilityChecker checker) {
         if (!fakeLine || !BroadcastRule.reachesOrdinaryPlayers(silent, staffOnly)) {
             return viewer -> false;

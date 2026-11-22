@@ -1,9 +1,6 @@
 package com.minecraftcitiesnetwork.vanish.live;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +15,9 @@ import org.testcontainers.mariadb.MariaDBContainer;
  * Test M2: the Friends adapter with Friends installed. Friends keeps its data in MariaDB, so this
  * class needs Docker, and a built Friends jar named with {@code -PfriendsJar}; without the jar it
  * is skipped. Ops see vanished players by default, so an op friend is the control in each test.
+ *
+ * <p>Reappear-on-quit is on for the whole class. The vanishing players of the first two tests are
+ * ops, who hold the permission that bypasses it, so they stay vanished when they quit.
  */
 @EnabledIfSystemProperty(named = FriendsLiveTest.FRIENDS_JAR_PROPERTY, matches = ".+",
         disabledReason = "No Friends jar: run liveTest with -PfriendsJar=<path to friends-paper jar>")
@@ -36,6 +36,7 @@ class FriendsLiveTest {
         database.start();
         server = LiveServer.start(new LiveServer.Setup(List.of("F1Alex", "F1Bob", "F2Alex", "F2Bob", "F3Bob"))
                 .plugins(FRIENDS_JAR_PROPERTY)
+                .settings(Map.of("  reappear-on-quit: false", "  reappear-on-quit: true"))
                 .files(Map.of("Friends/database.yml", String.join("\n",
                         "url: \"mariadb://" + database.getHost() + ":" + database.getFirstMappedPort() + "/friends\"",
                         "username: \"friends\"", "password: \"friends\"", ""))));
@@ -128,14 +129,7 @@ class FriendsLiveTest {
      * an op and is vanished from the console: ops hold the permission that bypasses reappear-on-quit.
      */
     @Test
-    void aPlayerWhoReappearsOnQuitIsNotAnnouncedLeavingAgain() throws IOException {
-        Path settings = LiveServer.vanishFolder().resolve("settings.yml");
-        String original = Files.readString(settings, StandardCharsets.UTF_8);
-        String reappearing = original.replace("  reappear-on-quit: false", "  reappear-on-quit: true");
-        Assertions.assertNotEquals(original, reappearing, "settings.yml has no reappear-on-quit line");
-        Files.writeString(settings, reappearing, StandardCharsets.UTF_8);
-        server.console("vanish reload");
-        server.awaitLog("Reloaded in", Await.TIMEOUT);
+    void aPlayerWhoReappearsOnQuitIsNotAnnouncedLeavingAgain() {
         try (TestClient bob = join("F3Bob"); TestClient sam = join("F3Sam")) {
             try (TestClient alex = join("F3Alex")) {
                 befriend(sam, "F3Sam", alex, "F3Alex");
@@ -148,11 +142,6 @@ class FriendsLiveTest {
             Await.until("Bob is told that Alex quit", () -> bob.received("F3Alex is now offline"));
             Await.pause(SETTLE);
             Assertions.assertFalse(sam.received("F3Alex is now offline"), "Friends announced the quit of a player who had vanished");
-        } finally {
-            // The other tests in this class share the server and expect the default.
-            Files.writeString(settings, original, StandardCharsets.UTF_8);
-            server.console("vanish reload");
-            Await.pause(SETTLE);
         }
     }
 }

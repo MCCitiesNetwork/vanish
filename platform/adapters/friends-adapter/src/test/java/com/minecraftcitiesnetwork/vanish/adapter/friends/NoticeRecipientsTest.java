@@ -11,8 +11,8 @@ class NoticeRecipientsTest {
 
     private final VisibilityChecker checker = Viewers.checker(new VanishedPlayers());
 
-    private Predicate<UUID> recipients(boolean fakeLine, boolean staffOnly, boolean silent) {
-        return NoticeRecipients.of(fakeLine, staffOnly, silent, Viewers.STAFF, this.checker);
+    private Predicate<UUID> recipients(boolean fakeLine, boolean silent, boolean staffOnly) {
+        return NoticeRecipients.of(fakeLine, silent, staffOnly, Viewers.STAFF, this.checker);
     }
 
     @Test
@@ -29,11 +29,11 @@ class NoticeRecipientsTest {
 
     @Test
     void nobodyIsToldOfASilentChange() {
-        Assertions.assertFalse(recipients(true, false, true).test(Viewers.PLAYER));
+        Assertions.assertFalse(recipients(true, true, false).test(Viewers.PLAYER));
     }
 
     @Test
     void nobodyIsToldWhenOnlyStaffGetTheFakeLine() {
-        Assertions.assertFalse(recipients(true, true, false).test(Viewers.PLAYER));
+        Assertions.assertFalse(recipients(true, false, true).test(Viewers.PLAYER));
     }
 }
