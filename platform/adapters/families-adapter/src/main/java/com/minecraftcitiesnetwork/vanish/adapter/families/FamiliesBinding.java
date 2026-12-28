@@ -27,8 +27,7 @@ final class FamiliesBinding {
 
     private static @NotNull Runnable register(@NotNull VanishPlugin plugin, @NotNull FamiliesApi families) {
         FamiliesPresence presence = new FamiliesPresence(new VanishPresence(plugin.vanishedPlayers(), plugin.checker()));
-        FamiliesListener listener = new FamiliesListener(families, plugin.vanishedPlayers(), plugin.checker(),
-                plugin.settings());
+        FamiliesListener listener = new FamiliesListener(families, plugin.checker(), plugin.settings());
         families.addPresenceFilter(presence);
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         return () -> {

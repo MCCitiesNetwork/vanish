@@ -3,7 +3,6 @@ package com.minecraftcitiesnetwork.vanish.adapter.families;
 import com.minecraftcitiesnetwork.families.api.FamiliesApi;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerHideEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
-import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
 import com.minecraftcitiesnetwork.vanish.paper.module.NoticeRecipients;
 import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastAudience;
@@ -25,14 +24,12 @@ import org.jetbrains.annotations.NotNull;
 final class FamiliesListener implements Listener {
 
     private final FamiliesApi families;
-    private final VanishedPlayers vanished;
     private final VisibilityChecker checker;
     private final AtomicReference<VanishSettings> settings;
 
-    FamiliesListener(@NotNull FamiliesApi families, @NotNull VanishedPlayers vanished, @NotNull VisibilityChecker checker,
+    FamiliesListener(@NotNull FamiliesApi families, @NotNull VisibilityChecker checker,
                      @NotNull AtomicReference<VanishSettings> settings) {
         this.families = families;
-        this.vanished = vanished;
         this.checker = checker;
         this.settings = settings;
     }
@@ -44,13 +41,10 @@ final class FamiliesListener implements Listener {
         this.families.announceLeft(player, recipients(broadcast, broadcast.fakeQuitOnVanish(), event.isSilent(), player));
     }
 
+    /** Reappear-on-quit comes here too, but is always silent, so no partner is told. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onReappear(@NotNull PostPlayerShowEvent event) {
         UUID player = event.getPlayer().getUniqueId();
-        if (this.vanished.quitWhileVanished(player)) {
-            // Reappear-on-quit: the player is gone, and to their partners they were never here.
-            return;
-        }
         BroadcastSettings broadcast = this.settings.get().messages().broadcast();
         this.families.announceJoined(player, recipients(broadcast, broadcast.fakeJoinOnReappear(), event.isSilent(), player));
     }
