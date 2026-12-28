@@ -1,0 +1,5 @@
+module-name: homelandsecurity-adapter
+entry-class: com.minecraftcitiesnetwork.vanish.adapter.homelandsecurity.HomelandSecurityModule
+author: Technofied
+expected-plugin-class: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
+reloadable: false

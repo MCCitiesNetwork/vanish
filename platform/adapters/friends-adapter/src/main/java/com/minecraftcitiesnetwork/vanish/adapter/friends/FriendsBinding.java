@@ -2,11 +2,12 @@ package com.minecraftcitiesnetwork.vanish.adapter.friends;
 
 import com.minecraftcitiesnetwork.friends.api.FriendsApi;
 import com.minecraftcitiesnetwork.vanish.paper.VanishPlugin;
+import com.minecraftcitiesnetwork.vanish.paper.module.VanishPresence;
 import java.util.Optional;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
-/** The only place, with {@link VanishPresence} and {@link FriendsListener}, that names Friends types. */
+/** The only place, with {@link FriendsPresence} and {@link FriendsListener}, that names Friends types. */
 final class FriendsBinding {
 
     private FriendsBinding() {
@@ -25,7 +26,7 @@ final class FriendsBinding {
     }
 
     private static @NotNull Runnable register(@NotNull VanishPlugin plugin, @NotNull FriendsApi friends) {
-        VanishPresence presence = new VanishPresence(plugin.vanishedPlayers(), plugin.checker());
+        FriendsPresence presence = new FriendsPresence(new VanishPresence(plugin.vanishedPlayers(), plugin.checker()));
         FriendsListener listener = new FriendsListener(friends, plugin.vanishedPlayers(), plugin.checker(),
                 plugin.settings(), plugin.getLogger());
         friends.addPresenceFilter(presence);

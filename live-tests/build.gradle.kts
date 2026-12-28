@@ -17,7 +17,7 @@ dependencies {
     testImplementation(libs.mcprotocollib)
     // MCProtocolLib logs through SLF4J; without a provider SLF4J prints a warning on every run.
     testRuntimeOnly(libs.slf4j.nop)
-    // Friends keeps its data in MariaDB, so its live test starts one in Docker.
+    // Friends and HomelandSecurity keep their data in MariaDB, so their live tests start one in Docker.
     testImplementation(libs.testcontainers.mariadb)
     // Testcontainers asks the database whether it is ready through this driver.
     testRuntimeOnly(libs.mariadb.client)
@@ -98,6 +98,11 @@ val partners = listOf(
         "188a91f0a543d23bfda32385fca6db63d61e49c8a422bd452a260bd9cbc6a7d7fe45071199e9fca8f3ce43c2b41ee84fd315bd15464577028ff3951a7d4fab27"),
     Partner("vault", "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar", "SHA-512",
         "aa02af3c9770249bda77b91058ce97240d4fd4cba3f07918534127acace297feb05445122b499c2623123dfde49670e9a763221e0f41ef03f51e6880ea8f6647"),
+    // HomelandSecurity needs WorldGuard, which needs WorldEdit.
+    Partner("worldedit", "https://cdn.modrinth.com/data/1u6JkXh5/versions/YFnqiUlL/worldedit-bukkit-7.4.6.jar", "SHA-512",
+        "1fe3975132857093f971fed9efc601299bfa76fa7885f52a542fee41e7a0165ca9cb3cbcf5ae244474887d774d650b0db6f8f79aa80f98b245dea44f1c1b4152"),
+    Partner("worldguard", "https://cdn.modrinth.com/data/DKY9btbd/versions/9YdeGXiK/worldguard-bukkit-7.0.20.jar", "SHA-512",
+        "d7ad3f8b14c57deceb409dc8997fe3d7f0a98dd4158c52648111bfbe6934ca9be53fa42ece4d60d9c2d9da33f7d6ecf597117991bd3b8e7afbf308cd925e409c"),
 )
 
 val partnerDownloads = partners.map { partner ->
@@ -118,6 +123,14 @@ val verifyFriends by tasks.registering(VerifyFile::class) {
     file.set(friendsJar)
     sha256.set(libs.versions.friends.plugin.sha256)
 }
+
+// Families and HomelandSecurity are in private repositories too, and unreleased with the hook their
+// adapters need, so there is no checksum to hold them to yet. Each is the jar its own
+// `./gradlew build` makes, put in partners/; without one its live test is skipped.
+val unreleasedPartners = mapOf(
+    "families" to layout.projectDirectory.file("partners/Families-${libs.versions.families.get()}.jar"),
+    "homelandsecurity" to layout.projectDirectory.file("partners/HomelandSecurity-${libs.versions.homelandsecurity.get()}.jar"),
+)
 
 // Paper's launcher unpacks its libraries and the patched server jar. Done once here into a shared
 // folder, so parallel test workers neither unpack at the same time nor keep a copy each.
@@ -166,6 +179,10 @@ val liveTest by tasks.registering(Test::class) {
     if (friendsJar.asFile.exists()) {
         dependsOn(verifyFriends)
         systemProperty("vanish.live.friends", friendsJar.asFile.absolutePath)
+    }
+    unreleasedPartners.filterValues { it.asFile.exists() }.forEach { (property, jar) ->
+        inputs.file(jar)
+        systemProperty("vanish.live.$property", jar.asFile.absolutePath)
     }
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)

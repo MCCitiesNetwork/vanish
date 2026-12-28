@@ -5,6 +5,7 @@ import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerHideEvent;
 import com.minecraftcitiesnetwork.vanish.api.event.PostPlayerShowEvent;
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
+import com.minecraftcitiesnetwork.vanish.paper.module.NoticeRecipients;
 import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastAudience;
 import com.minecraftcitiesnetwork.vanish.paper.settings.BroadcastSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;

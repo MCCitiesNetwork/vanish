@@ -44,7 +44,8 @@ player as the control, each seen failing with the adapter's registration removed
 - Families: a vanished partner's join and quit are not announced, a fake leave sends "partner left",
   and `/marry` on a vanished player answers as for an offline name.
 - HomelandSecurity: a wanted player who joins vanished is not announced to an officer who cannot see
-  them, and that officer cannot track them.
+  them, and `/consent` answers that officer as for an offline name. Tracking starts only from a
+  screen, which the test client cannot click, so HomelandSecurity's own unit tests cover it.
 
 ## Known limitations
 

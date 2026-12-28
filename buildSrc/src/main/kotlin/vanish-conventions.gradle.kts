@@ -15,6 +15,15 @@ val targetJavaVersion = libs.findVersion("java").get().requiredVersion.toInt()
 java.toolchain.languageVersion.set(JavaLanguageVersion.of(targetJavaVersion))
 
 repositories {
+    // The presence filter in these two apis is not released yet: run publishToMavenLocal in each
+    // repository. Remove this block, and name the releases in the version catalog, once they are.
+    exclusiveContent {
+        forRepository { mavenLocal() }
+        filter {
+            includeModule("com.minecraftcitiesnetwork", "families-api")
+            includeModule("com.minecraftcitiesnetwork", "homelandsecurity-api")
+        }
+    }
     mavenCentral()
     maven {
         name = "papermc-repo"

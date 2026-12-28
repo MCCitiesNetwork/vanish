@@ -21,6 +21,9 @@ vault = "1.7.1"
 namebook = "1.0.1-SNAPSHOT"
 friends = "1.1.0"
 friends-plugin-sha256 = "26d61199de851b8501fd8e88d0e410f0dc2e1da26cc33d6288c2e87bbb96e972"
+# Unreleased: both come from the local Maven repository (see vanish-conventions).
+families = "2.0.0-SNAPSHOT"
+homelandsecurity = "2.1.2-SNAPSHOT"
 testcontainers = "2.0.2"
 mariadb = "3.5.6"
 essentialsx = "2.21.2"
@@ -50,6 +53,8 @@ placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholder
 vault-api = { module = "com.github.MilkBowl:VaultAPI", version.ref = "vault" }
 namebook-api = { module = "com.minecraftcitiesnetwork:namebook-api", version.ref = "namebook" }
 friends-api = { module = "com.minecraftcitiesnetwork:friends-api", version.ref = "friends" }
+families-api = { module = "com.minecraftcitiesnetwork:families-api", version.ref = "families" }
+homelandsecurity-api = { module = "com.minecraftcitiesnetwork:homelandsecurity-api", version.ref = "homelandsecurity" }
 testcontainers-mariadb = { module = "org.testcontainers:testcontainers-mariadb", version.ref = "testcontainers" }
 mariadb-client = { module = "org.mariadb.jdbc:mariadb-java-client", version.ref = "mariadb" }
 essentialsx = { module = "net.essentialsx:EssentialsX", version.ref = "essentialsx" }

@@ -1,0 +1,5 @@
+module-name: families-adapter
+entry-class: com.minecraftcitiesnetwork.vanish.adapter.families.FamiliesModule
+author: Technofied
+expected-plugin-class: com.minecraftcitiesnetwork.vanish.paper.VanishPlugin
+reloadable: false

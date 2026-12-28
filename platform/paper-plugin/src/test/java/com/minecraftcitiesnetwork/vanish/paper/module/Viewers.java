@@ -1,4 +1,4 @@
-package com.minecraftcitiesnetwork.vanish.adapter.friends;
+package com.minecraftcitiesnetwork.vanish.paper.module;
 
 import com.minecraftcitiesnetwork.vanish.core.permission.PlayerAccess;
 import com.minecraftcitiesnetwork.vanish.core.state.Session;
@@ -10,7 +10,7 @@ import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityPolicy;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
-/** Three online players for the adapter's tests: two who see vanished players, and one who does not. */
+/** Three online players for the tests of what adapters share: two who see vanished players, and one who does not. */
 final class Viewers {
 
     static final UUID STAFF = UUID.fromString("00000000-0000-0000-0000-000000000001");

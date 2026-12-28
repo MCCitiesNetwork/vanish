@@ -2,7 +2,8 @@
 
 Paper plugin that makes staff undetectable to ordinary players. Spec:
 `docs/superpowers/specs/2026-11-01-vanish-paper-plugin-design.md`; the Friends adapter has its own,
-`2026-11-22-friends-adapter-design.md`. Plans: `docs/superpowers/plans/`.
+`2026-11-22-friends-adapter-design.md`, and so do
+the Families and HomelandSecurity ones, `2026-12-28-families-homelandsecurity-adapters-design.md`. Plans: `docs/superpowers/plans/`.
 
 Follows `paper-plugin-playbook`.
 
@@ -11,7 +12,7 @@ Follows `paper-plugin-playbook`.
 - `./gradlew build`: everything, Checkstyle included
 - `./gradlew test`: every module's tests
 - `./gradlew :platform:paper-plugin:runServer`: Paper 26.3 test server with PacketEvents
-- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified. `FriendsLiveTest` also needs Docker running (Friends uses MariaDB) and the Friends release jar in `live-tests/partners/`; without the jar it is skipped
+- `./gradlew :live-tests:liveTest`: live tests against real Paper 26.3 servers with real 26.3 clients (MCProtocolLib), three test classes at once. Never part of `build`; about two minutes. Downloads Paper, PacketEvents and the partner plugins once, checksum-verified. `FriendsLiveTest` also needs Docker running (Friends uses MariaDB) and the Friends release jar in `live-tests/partners/`; without the jar it is skipped. `FamiliesLiveTest` and `HomelandSecurityLiveTest` (Docker too) likewise need their jars there
 
 Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 
@@ -23,7 +24,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `core` | Rules with no Paper dependency |
 | `platform:paper-plugin` | The plugin. Jar: `vanish-paper-<version>.jar` |
 | `platform:test-companion` | Test-only plugin with `/vtest`, which sends crafted packets around Paper for the packet live tests. Never shipped |
-| `platform:adapters:*` | One module jar per partner plugin (`essentials`, `libsdisguises`, `discordsrv`, `openinv`, `placeholderapi`, `vault`, `namebook`, `friends`, each `-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
+| `platform:adapters:*` | One module jar per partner plugin (`essentials`, `libsdisguises`, `discordsrv`, `openinv`, `placeholderapi`, `vault`, `namebook`, `friends`, `families`, `homelandsecurity`, each `-adapter`), built with the `paper-adapter` convention. Installed in `plugins/Vanish/modules/` |
 | `live-tests` | `LiveServer` (a real Paper server), `TestClient` (a real 26.3 client), and the live tests |
 
 ## Layout in platform:paper-plugin
@@ -41,7 +42,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 | `reload` | `ReloadService`: loads every file off the main thread, then swaps |
 | `feature` | Protections, restrictions, chat suffix, command list and custom replies, broadcasts, action bar, state-change commands, server list, suggestion filter |
 | `packet` | `PacketGate` (the one PacketEvents listener), the seven filters, `PositionListener` feeding `PlayerPositions` |
-| `module` | `PartnerHook`: how every adapter hooks into its partner plugin and unhooks when the partner is disabled |
+| `module` | `PartnerHook`: how every adapter hooks into its partner plugin and unhooks when the partner is disabled. `VanishPresence` and `NoticeRecipients`: who a partner may show a vanished player to, and who gets its own left and joined notices |
 | `spy` | Silent chests (`SilentChestListener`, also the `SilentChestController` host interface for the OpenInv module), double-shift switching, night vision |
 
 ## Layout in core
@@ -90,5 +91,7 @@ Java 25, Paper 26.3, PacketEvents 2.14.0 or later (required, not shaded).
 - A partner test must fail without the adapter, not just pass with it: Essentials' `/list` already hides players Bukkit hides, so the Essentials test uses its AFK announcement, which checks only Essentials' own hidden flag.
 - Live tests install every adapter module. `LiveServer.Setup` replaces lines in `settings.yml` and `messages.yml` and installs extra plugins, such as the downloaded PlaceholderAPI.
 - A team entry the team filter withheld must have its removal withheld too, even after the player reappears: a vanilla client disconnects on removing a name it never had in that team. `WithheldTeamEntries` remembers them, and the packet gate keeps filtering while any exist.
-- Reappear-on-quit makes a player visible inside Vanish's own quit handler, before other plugins' quit handlers run. `VanishedPlayers.quitWhileVanished` stays true from the quit until a few ticks later (or the next join); code that handles a quit after Vanish, such as the Friends adapter's `VanishPresence`, asks it and not `isVanished` alone.
+- Reappear-on-quit makes a player visible inside Vanish's own quit handler, before other plugins' quit handlers run. `VanishedPlayers.quitWhileVanished` stays true from the quit until a few ticks later (or the next join); code that handles a quit after Vanish, such as `VanishPresence`, asks it and not `isVanished` alone.
 - Friends' API is `friends-api` 1.1 or later (the `PresenceFilter` hook). Only Friends' API is on Maven and its release jar sits in a private repository, so the plugin jar the live test installs is one each developer puts in `live-tests/partners/` (ignored by git): the release asset `friends-paper-<version>.jar`, checked against `friends-plugin-sha256` in the version catalog. A newer Friends needs the catalog version, the new jar and its checksum.
+- `families-api` and `homelandsecurity-api` with the presence filter are unreleased, so the build takes both from the local Maven repository only: run `./gradlew :api:publishToMavenLocal` in each. Do not merge until both are released; then drop the `exclusiveContent` block in `vanish-conventions`, name the releases in the version catalog, and pin the plugin jars' checksums as for Friends.
+- HomelandSecurity finds presence filters through Bukkit's `ServicesManager`, not through its own api service, which it registers only when its asynchronous start-up ends.

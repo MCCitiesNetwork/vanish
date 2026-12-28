@@ -1,4 +1,4 @@
-package com.minecraftcitiesnetwork.vanish.adapter.friends;
+package com.minecraftcitiesnetwork.vanish.paper.module;
 
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import org.junit.jupiter.api.Assertions;
@@ -28,7 +28,7 @@ class VanishPresenceTest {
     void aPlayerWhoReappearsWhileQuittingStaysHiddenUntilTheQuitIsOver() {
         this.vanished.setVanished(Viewers.STAFF, true);
         this.vanished.markQuitting(Viewers.STAFF);
-        // What reappear-on-quit does, before Friends handles the quit.
+        // What reappear-on-quit does, before the partner handles the quit.
         this.vanished.setVanished(Viewers.STAFF, false);
 
         Assertions.assertTrue(this.presence.isHidden(Viewers.STAFF));

@@ -1,4 +1,4 @@
-package com.minecraftcitiesnetwork.vanish.adapter.friends;
+package com.minecraftcitiesnetwork.vanish.paper.module;
 
 import com.minecraftcitiesnetwork.vanish.core.state.VanishedPlayers;
 import com.minecraftcitiesnetwork.vanish.core.visibility.VisibilityChecker;
@@ -16,7 +16,7 @@ class NoticeRecipientsTest {
     }
 
     @Test
-    void friendsWhoCouldNotSeeThePlayerAreToldAndThoseWhoCouldAreNot() {
+    void playersWhoCouldNotSeeThePlayerAreToldAndThoseWhoCouldAreNot() {
         Predicate<UUID> recipients = recipients(true, false, false);
         Assertions.assertTrue(recipients.test(Viewers.PLAYER));
         Assertions.assertFalse(recipients.test(Viewers.SEER));
