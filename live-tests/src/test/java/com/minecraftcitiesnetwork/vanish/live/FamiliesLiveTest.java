@@ -13,7 +13,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Test M3: the Families adapter with Families installed. It needs the Families jar in
+ * Test M3: the Families adapter with Families installed. It needs the Families release jar in
  * {@code live-tests/partners/}; without it the class is skipped. Ops see vanished players by
  * default, so an op partner (Bob) is the control in each test, and Sam is the ordinary one.
  *
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
  * the permission that bypasses it, so there Alex stays vanished when they quit.
  */
 @EnabledIfSystemProperty(named = FamiliesLiveTest.FAMILIES_JAR_PROPERTY, matches = ".+",
-        disabledReason = "No Families jar: put the one its build makes in live-tests/partners/")
+        disabledReason = "No Families jar: put the release's Families jar in live-tests/partners/")
 class FamiliesLiveTest {
 
     static final String FAMILIES_JAR_PROPERTY = "vanish.live.families";

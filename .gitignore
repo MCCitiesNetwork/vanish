@@ -5,6 +5,6 @@ run/
 *.iml
 .DS_Store
 .claude/settings.local.json
-# The Friends, Families and HomelandSecurity jars for their live tests: from private repositories, so
-# each developer adds their own.
+# The Friends and Families jars for their live tests: from private repositories, so each developer
+# adds their own.
 live-tests/partners/*.jar

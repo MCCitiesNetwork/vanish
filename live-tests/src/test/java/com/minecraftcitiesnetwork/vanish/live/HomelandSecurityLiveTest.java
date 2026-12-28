@@ -8,20 +8,14 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.testcontainers.mariadb.MariaDBContainer;
 
 /**
  * Test M4: the HomelandSecurity adapter with HomelandSecurity installed. It needs Docker, for
- * HomelandSecurity's database, and the HomelandSecurity jar in {@code live-tests/partners/}; without
- * the jar the class is skipped. Bob is an op, who sees vanished players, and is the control. Sam is
+ * HomelandSecurity's database. Bob is an op, who sees vanished players, and is the control. Sam is
  * an officer through LuckPerms and nothing more, so Sam does not see them.
  */
-@EnabledIfSystemProperty(named = HomelandSecurityLiveTest.HOMELAND_SECURITY_JAR_PROPERTY, matches = ".+",
-        disabledReason = "No HomelandSecurity jar: put the one its build makes in live-tests/partners/")
 class HomelandSecurityLiveTest {
-
-    static final String HOMELAND_SECURITY_JAR_PROPERTY = "vanish.live.homelandsecurity";
 
     private static final Duration SETTLE = Duration.ofSeconds(2);
     private static final String WANTED_ONLINE = "Wanted player online";
@@ -35,7 +29,7 @@ class HomelandSecurityLiveTest {
                 .withDatabaseName("homeland_security").withUsername("homeland").withPassword("homeland");
         database.start();
         server = LiveServer.start(new LiveServer.Setup(List.of("H1Alex", "H1Bob", "H2Alex", "H2Bob"))
-                .plugins(HOMELAND_SECURITY_JAR_PROPERTY, "vanish.live.worldedit", "vanish.live.worldguard", "vanish.live.luckperms")
+                .plugins("vanish.live.homelandsecurity", "vanish.live.worldedit", "vanish.live.worldguard", "vanish.live.luckperms")
                 .files(Map.of("HomelandSecurity/config.yml", String.join("\n",
                         "mysql:", "  enabled: true", "  host: \"" + database.getHost() + "\"",
                         "  port: " + database.getFirstMappedPort(), "  database: \"homeland_security\"",

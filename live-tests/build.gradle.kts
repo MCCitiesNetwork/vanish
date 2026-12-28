@@ -98,6 +98,9 @@ val partners = listOf(
         "188a91f0a543d23bfda32385fca6db63d61e49c8a422bd452a260bd9cbc6a7d7fe45071199e9fca8f3ce43c2b41ee84fd315bd15464577028ff3951a7d4fab27"),
     Partner("vault", "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar", "SHA-512",
         "aa02af3c9770249bda77b91058ce97240d4fd4cba3f07918534127acace297feb05445122b499c2623123dfde49670e9a763221e0f41ef03f51e6880ea8f6647"),
+    Partner("homelandsecurity", libs.versions.homelandsecurity.asProvider().get().let {
+        "https://github.com/MCCitiesNetwork/homeland-security/releases/download/$it/HomelandSecurity-$it.jar"
+    }, "SHA-256", libs.versions.homelandsecurity.plugin.sha256.get()),
     // HomelandSecurity needs WorldGuard, which needs WorldEdit.
     Partner("worldedit", "https://cdn.modrinth.com/data/1u6JkXh5/versions/YFnqiUlL/worldedit-bukkit-7.4.6.jar", "SHA-512",
         "1fe3975132857093f971fed9efc601299bfa76fa7885f52a542fee41e7a0165ca9cb3cbcf5ae244474887d774d650b0db6f8f79aa80f98b245dea44f1c1b4152"),
@@ -124,13 +127,12 @@ val verifyFriends by tasks.registering(VerifyFile::class) {
     sha256.set(libs.versions.friends.plugin.sha256)
 }
 
-// Families and HomelandSecurity are in private repositories too, and unreleased with the hook their
-// adapters need, so there is no checksum to hold them to yet. Each is the jar its own
-// `./gradlew build` makes, put in partners/; without one its live test is skipped.
-val unreleasedPartners = mapOf(
-    "families" to layout.projectDirectory.file("partners/Families-${libs.versions.families.get()}.jar"),
-    "homelandsecurity" to layout.projectDirectory.file("partners/HomelandSecurity-${libs.versions.homelandsecurity.get()}.jar"),
-)
+// Families is in a private repository too: the release asset Families-<version>.jar.
+val familiesJar = layout.projectDirectory.file("partners/Families-${libs.versions.families.asProvider().get()}.jar")
+val verifyFamilies by tasks.registering(VerifyFile::class) {
+    file.set(familiesJar)
+    sha256.set(libs.versions.families.plugin.sha256)
+}
 
 // Paper's launcher unpacks its libraries and the patched server jar. Done once here into a shared
 // folder, so parallel test workers neither unpack at the same time nor keep a copy each.
@@ -180,9 +182,9 @@ val liveTest by tasks.registering(Test::class) {
         dependsOn(verifyFriends)
         systemProperty("vanish.live.friends", friendsJar.asFile.absolutePath)
     }
-    unreleasedPartners.filterValues { it.asFile.exists() }.forEach { (property, jar) ->
-        inputs.file(jar)
-        systemProperty("vanish.live.$property", jar.asFile.absolutePath)
+    if (familiesJar.asFile.exists()) {
+        dependsOn(verifyFamilies)
+        systemProperty("vanish.live.families", familiesJar.asFile.absolutePath)
     }
     systemProperty("vanish.live.settings",
         project(":platform:paper-plugin").layout.projectDirectory.file("src/main/resources/settings.yml").asFile.absolutePath)

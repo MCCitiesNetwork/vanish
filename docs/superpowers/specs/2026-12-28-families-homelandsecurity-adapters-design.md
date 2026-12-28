@@ -32,9 +32,8 @@ They move to the plugin's `module` package, and each adapter wraps them in its p
 
 ## Releases
 
-The adapters compile against apis that are not released. Until they are, the build takes snapshots
-from the local Maven repository, so this branch must not be merged before both apis are published and
-the version catalog names the releases.
+The adapters need `families-api` 2.0.0 and `homelandsecurity-api` 2.2.0 or later, the first releases
+with the presence filter.
 
 ## Testing
 
