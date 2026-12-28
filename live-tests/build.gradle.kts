@@ -98,6 +98,9 @@ val partners = listOf(
         "188a91f0a543d23bfda32385fca6db63d61e49c8a422bd452a260bd9cbc6a7d7fe45071199e9fca8f3ce43c2b41ee84fd315bd15464577028ff3951a7d4fab27"),
     Partner("vault", "https://github.com/MilkBowl/Vault/releases/download/1.7.3/Vault.jar", "SHA-512",
         "aa02af3c9770249bda77b91058ce97240d4fd4cba3f07918534127acace297feb05445122b499c2623123dfde49670e9a763221e0f41ef03f51e6880ea8f6647"),
+    Partner("friends", libs.versions.friends.asProvider().get().let {
+        "https://github.com/MCCitiesNetwork/friends/releases/download/$it/friends-paper-$it.jar"
+    }, "SHA-256", libs.versions.friends.plugin.sha256.get()),
     Partner("homelandsecurity", libs.versions.homelandsecurity.asProvider().get().let {
         "https://github.com/MCCitiesNetwork/homeland-security/releases/download/$it/HomelandSecurity-$it.jar"
     }, "SHA-256", libs.versions.homelandsecurity.plugin.sha256.get()),
@@ -117,17 +120,10 @@ val partnerDownloads = partners.map { partner ->
     }
 }
 
-// Friends' release jar sits in a private repository and only its API is on Maven, so the plugin jar
-// the live test installs is one each developer puts in partners/, which git ignores: the release
-// asset friends-paper-<version>.jar. Without it FriendsLiveTest is skipped. A newer Friends needs
-// the new jar's checksum in the version catalog.
-val friendsJar = layout.projectDirectory.file("partners/friends-paper-${libs.versions.friends.asProvider().get()}.jar")
-val verifyFriends by tasks.registering(VerifyFile::class) {
-    file.set(friendsJar)
-    sha256.set(libs.versions.friends.plugin.sha256)
-}
-
-// Families is in a private repository too: the release asset Families-<version>.jar.
+// Families' repository is private and only its API is on Maven, so the plugin jar the live test
+// installs is one each developer puts in partners/, which git ignores: the release asset
+// Families-<version>.jar. Without it FamiliesLiveTest is skipped. A newer Families needs the new
+// jar's checksum in the version catalog.
 val familiesJar = layout.projectDirectory.file("partners/Families-${libs.versions.families.asProvider().get()}.jar")
 val verifyFamilies by tasks.registering(VerifyFile::class) {
     file.set(familiesJar)
@@ -178,10 +174,6 @@ val liveTest by tasks.registering(Test::class) {
         systemProperty("vanish.live.${partner.property}", download.get().destination.get().asFile.absolutePath)
     }
     systemProperty("vanish.live.placeholderapi", downloadPlaceholderApi.get().destination.get().asFile.absolutePath)
-    if (friendsJar.asFile.exists()) {
-        dependsOn(verifyFriends)
-        systemProperty("vanish.live.friends", friendsJar.asFile.absolutePath)
-    }
     if (familiesJar.asFile.exists()) {
         dependsOn(verifyFamilies)
         systemProperty("vanish.live.families", familiesJar.asFile.absolutePath)

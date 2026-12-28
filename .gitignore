@@ -5,6 +5,5 @@ run/
 *.iml
 .DS_Store
 .claude/settings.local.json
-# The Friends and Families jars for their live tests: from private repositories, so each developer
-# adds their own.
+# The Families jar for its live test: from a private repository, so each developer adds their own.
 live-tests/partners/*.jar

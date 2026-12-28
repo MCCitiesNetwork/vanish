@@ -8,19 +8,15 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.testcontainers.mariadb.MariaDBContainer;
 
 /**
  * Test M2: the Friends adapter with Friends installed. Friends keeps its data in MariaDB, so this
- * class needs Docker, and the Friends release jar in {@code live-tests/partners/}; without the jar
- * it is skipped. Ops see vanished players by default, so an op friend is the control in each test.
+ * class needs Docker. Ops see vanished players by default, so an op friend is the control in each test.
  *
  * <p>Reappear-on-quit is on for the whole class. The vanishing players of the first two tests are
  * ops, who hold the permission that bypasses it, so they stay vanished when they quit.
  */
-@EnabledIfSystemProperty(named = FriendsLiveTest.FRIENDS_JAR_PROPERTY, matches = ".+",
-        disabledReason = "No Friends jar: put the release's friends-paper jar in live-tests/partners/")
 class FriendsLiveTest {
 
     static final String FRIENDS_JAR_PROPERTY = "vanish.live.friends";
