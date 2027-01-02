@@ -135,6 +135,16 @@ class VanishServiceTest {
     }
 
     @Test
+    void aPlayerWhoReappearsOnLeavingKeepsTheMarkerForPluginsThatHandleTheQuitLater() {
+        this.service.vanish(ALEX, null, false).join();
+        this.steps.calls.clear();
+        Assertions.assertEquals(new VanishChange.Changed(), this.service.reappearOnQuit(ALEX).join());
+        Assertions.assertFalse(this.vanished.isVanished(ALEX));
+        Assertions.assertEquals(Boolean.FALSE, this.store.saved.get(ALEX));
+        Assertions.assertFalse(this.steps.calls.contains("metadata Alex false"));
+    }
+
+    @Test
     void aCancelledShowEventKeepsThePlayerVanished() {
         this.service.vanish(ALEX, null, false).join();
         this.steps.cancelShow = true;
