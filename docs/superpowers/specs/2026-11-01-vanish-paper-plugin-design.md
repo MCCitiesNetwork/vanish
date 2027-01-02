@@ -354,7 +354,7 @@ Neither async event runs on a Netty network thread. Paper runs each connection's
 ### Quit
 
 - `reappear-on-quit` un-vanishes unless the player has `vanish.reappear-on-quit.bypass`. `check-permission-on-quit` un-vanishes if the player lost permission. Either case applies the on-reappear gamemode.
-- If `hide-real-join-quit` is on, the quit message is set to null and `broadcast.silent-quit-staff` is sent to viewers who can see the player. A player forced to reappear on quit keeps their real quit message, unless `reappear-on-quit-hide-message` is on.
+- If `hide-real-join-quit` is on, the quit message is set to null and `broadcast.silent-quit-staff` is sent to viewers who can see the player. A player forced to reappear on quit keeps their real quit message, unless `reappear-on-quit-hide-message` is on. When the message is hidden, the `vanished` metadata stays until one tick after the quit, so that other plugins handling the quit stay silent too.
 - The action bar stops and the no-push team is restored.
 - Pickups stay blocked for the 5 ticks before the session is removed.
 - One tick after quit, the player is removed from all registry sets. Their entity ID stays resolvable for 20 ticks to catch late packets.

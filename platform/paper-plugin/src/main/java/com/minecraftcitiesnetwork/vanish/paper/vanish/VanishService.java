@@ -81,6 +81,19 @@ public final class VanishService {
 
     /** Makes an online vanished player visible, in the order of spec section 5. */
     public @NotNull CompletableFuture<VanishChange> reappear(@NotNull UUID target, @Nullable String actorName, boolean silent) {
+        return reappear(target, actorName, silent, false);
+    }
+
+    /**
+     * For a vanished player who reappears because they quit, with the quit message hidden. The "vanished" metadata stays: plugins that handle the
+     * quit later still read it, and would otherwise announce the leave. The caller removes it once the quit is over.
+     */
+    public @NotNull CompletableFuture<VanishChange> reappearOnQuit(@NotNull UUID target) {
+        return reappear(target, null, true, true);
+    }
+
+    private @NotNull CompletableFuture<VanishChange> reappear(@NotNull UUID target, @Nullable String actorName, boolean silent,
+                                                              boolean keepMetadata) {
         if (!this.vanished.isVanished(target)) {
             return done(new VanishChange.AlreadyInState());
         }
@@ -92,7 +105,9 @@ public final class VanishService {
         if (!this.steps.callStateChangeEvent(target, name, false, actorName)) {
             return done(new VanishChange.Cancelled());
         }
-        this.steps.setVanishedMetadata(target, false);
+        if (!keepMetadata) {
+            this.steps.setVanishedMetadata(target, false);
+        }
         showToEveryone(target);
         this.steps.applyReappearEffects(target);
         this.vanished.setVanished(target, false);

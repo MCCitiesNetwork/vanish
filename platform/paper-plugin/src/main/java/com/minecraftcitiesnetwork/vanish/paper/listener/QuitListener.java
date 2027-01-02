@@ -12,6 +12,7 @@ import com.minecraftcitiesnetwork.vanish.paper.message.MessageKeys;
 import com.minecraftcitiesnetwork.vanish.paper.message.MessageTags;
 import com.minecraftcitiesnetwork.vanish.paper.settings.MessageSettings;
 import com.minecraftcitiesnetwork.vanish.paper.settings.VanishSettings;
+import com.minecraftcitiesnetwork.vanish.paper.vanish.BukkitVanishSteps;
 import com.minecraftcitiesnetwork.vanish.paper.vanish.PlayerEffects;
 import com.minecraftcitiesnetwork.vanish.paper.vanish.VanishService;
 import java.util.UUID;
@@ -70,15 +71,20 @@ public final class QuitListener implements Listener {
         boolean reappear = StateRules.reappearOnQuit(wasVanished, current.state().reappearOnQuit(),
                 player.hasPermission(Permissions.REAPPEAR_ON_QUIT_BYPASS), current.state().checkPermissionOnQuit(), mayVanish);
         MessageSettings messageSettings = current.messages();
-        if (StateRules.hideQuitMessage(wasVanished, messageSettings.hideRealJoinQuit(), reappear,
-                messageSettings.reappearOnQuitHideMessage())) {
+        boolean hidden = StateRules.hideQuitMessage(wasVanished, messageSettings.hideRealJoinQuit(), reappear,
+                messageSettings.reappearOnQuitHideMessage());
+        if (hidden) {
             event.quitMessage(null);
             if (messageSettings.announceRealJoinQuitToStaff()) {
                 // Sent while the player still counts as vanished, so only those who could see them are told.
                 StaffNotices.send(player, MessageKeys.BROADCAST_SILENT_QUIT_STAFF, this.checker, this.messages, this.tags);
             }
         }
-        if (reappear) {
+        if (reappear && hidden) {
+            this.service.reappearOnQuit(id);
+            // The player is offline by then, so this needs the player object and not the ID.
+            this.plugin.getServer().getScheduler().runTask(this.plugin, () -> removeVanishedMetadata(player));
+        } else if (reappear) {
             this.service.reappear(id, null, true);
         } else if (wasVanished) {
             this.effects.removeNoPushTeam(player);
@@ -95,6 +101,13 @@ public final class QuitListener implements Listener {
             // Only if the ID still maps to this player: entity IDs are not reused while the player is gone.
             this.registry.untrackEntity(entityId, id);
         }, ENTITY_DELAY_TICKS);
+    }
+
+    @SuppressWarnings("deprecation") // the "vanished" metadata; see BukkitVanishSteps.setVanishedMetadata
+    private void removeVanishedMetadata(@NotNull Player player) {
+        if (!this.vanished.isVanished(player.getUniqueId())) {
+            player.removeMetadata(BukkitVanishSteps.METADATA_KEY, this.plugin);
+        }
     }
 
     private void later(long ticks, @NotNull UUID id, @NotNull Runnable task) {
